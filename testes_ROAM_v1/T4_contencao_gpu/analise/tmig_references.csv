@@ -1,0 +1,9 @@
+reference,metric,value
+inference alone on T1000 (ResNet-18F),median_ms,49.4
+inference alone on local CPU of peach (1 thread),median_ms,1365.3
+inference alone on remote RTX 4050,median_ms,35.3
+inference alone on Intel iGPU,median_ms,278.4
+"priority app alone on T1000, 60 s",mean_gflops,211.5
+"priority app alone on T1000, 60 s",median_matmul_per_s,98.5
+"priority app alone, first 10 s",mean_matmul_per_s,100.6
+"priority app alone, last 10 s",mean_matmul_per_s,96.8

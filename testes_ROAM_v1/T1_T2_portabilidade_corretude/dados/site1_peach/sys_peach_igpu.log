@@ -1,0 +1,118 @@
+02:38:59.564     Finished `release` profile [optimized] target(s) in 0.01s
+02:38:59.565      Running `target/release/sys 1 200.18.102.33`
+02:38:59.566 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+02:38:59.591 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+02:38:59.591 [GROUPS] Kernels novos em assignments: [12, 13, 3, 9, 11, 2, 5, 15, 16, 18, 20, 6, 23, 17, 7, 8, 19, 24, 22, 1, 4, 14, 21, 10] — build isolado.
+02:38:59.592 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:38:59.602 [PREBUILT] /tmp/same24gpu.wasm -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm (sem compilar)
+02:38:59.603 [BUILD] Grupo 0 compilado com sucesso.
+02:38:59.605 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+02:38:59.606 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:38:59.872 [HOST] Instanciando o componente...
+02:38:59.873 [HOST] Buscando exportação wasi:cli/run...
+02:38:59.874 [HOST] Executando run() no componente...
+02:38:59.875 Listening on 200.18.102.33:28080
+02:38:59.877 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+02:39:09.269 [2026-11-14T05:39:09Z WARN  wasi_webgpu_wasmtime::trait_impls] GPU adapter not found
+02:39:09.270 
+02:39:09.270 thread '<unnamed>' (1) panicked at src/lib.rs:174:82:
+02:39:09.271 sem adapter de GPU
+02:39:09.272 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+02:39:09.272 Error: error while executing at wasm backtrace:
+02:39:09.273     0: 0x2d37dc - target_component.wasm!abort
+02:39:09.274     1: 0x2cef1f - target_component.wasm!std[b036ae068f29801c]::sys::pal::wasi::abort_internal
+02:39:09.275     2: 0x2cc42d - target_component.wasm!std[b036ae068f29801c]::process::abort
+02:39:09.275     3: 0x2cc9cf - target_component.wasm!__rustc[45371133cddedda4]::__rust_abort
+02:39:09.276     4: 0x2d2c82 - target_component.wasm!__rustc[45371133cddedda4]::__rust_start_panic
+02:39:09.277     5: 0x2cc907 - target_component.wasm!__rustc[45371133cddedda4]::rust_panic
+02:39:09.278     6: 0x2cbdc1 - target_component.wasm!std[b036ae068f29801c]::panicking::panic_with_hook
+02:39:09.279     7: 0x2cb209 - target_component.wasm!std[b036ae068f29801c]::panicking::panic_handler::{closure#0}
+02:39:09.279     8: 0x2cb15f - target_component.wasm!std[b036ae068f29801c]::sys::backtrace::__rust_end_short_backtrace::<std[b036ae068f29801c]::panicking::panic_handler::{closure#0}, !>
+02:39:09.280     9: 0x2ccab2 - target_component.wasm!__rustc[45371133cddedda4]::rust_begin_unwind
+02:39:09.281    10: 0x2e7209 - target_component.wasm!core[5da19af93ac574eb]::panicking::panic_fmt
+02:39:09.281    11: 0x2ec192 - target_component.wasm!core[5da19af93ac574eb]::option::expect_failed
+02:39:09.282    12: 0x2ae37d - target_component.wasm!<std[b036ae068f29801c]::thread::local::LocalKey<core[5da19af93ac574eb]::cell::RefCell<core[5da19af93ac574eb]::option::Option<alloc[5dbb54f0244ce198]::rc::Rc<target_component[fa16a39409e0c3ca]::bindings::wasi::webgpu::webgpu::GpuDevice>>>>>::with::<target_component[fa16a39409e0c3ca]::group_device::{closure#0}, alloc[5dbb54f0244ce198]::rc::Rc<target_component[fa16a39409e0c3ca]::bindings::wasi::webgpu::webgpu::GpuDevice>>
+02:39:09.283    13: 0x273cb2 - target_component.wasm!target_component[fa16a39409e0c3ca]::handle_client
+02:39:09.283    14: 0x285f38 - target_component.wasm!<target_component[fa16a39409e0c3ca]::Component as target_component[fa16a39409e0c3ca]::bindings::exports::wasi::cli::run::Guest>::run
+02:39:09.284    15: 0x2b9bea - target_component.wasm!wasi:cli/run@0.2.7#run
+02:39:09.285 
+02:39:09.285 Caused by:
+02:39:09.286     wasm trap: wasm `unreachable` instruction executed
+02:39:14.617 --- Coletando Telemetria ---
+02:39:14.618 Node ID: 1 | Memory Free: 83.84% | CPU Free: 99.64% | Functions: 24 | Health: 183.48541
+02:39:14.619 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:39:29.665 --- Coletando Telemetria ---
+02:39:29.666 Node ID: 1 | Memory Free: 83.85% | CPU Free: 99.84% | Functions: 24 | Health: 183.69351
+02:39:29.667 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:39:44.713 --- Coletando Telemetria ---
+02:39:44.714 Node ID: 1 | Memory Free: 83.86% | CPU Free: 99.91% | Functions: 24 | Health: 183.76254
+02:39:44.715 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:39:59.762 --- Coletando Telemetria ---
+02:39:59.764 Node ID: 1 | Memory Free: 83.84% | CPU Free: 99.84% | Functions: 24 | Health: 183.68245
+02:39:59.765 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:40:14.768 --- Coletando Telemetria ---
+02:40:14.770 Node ID: 1 | Memory Free: 83.85% | CPU Free: 99.89% | Functions: 24 | Health: 183.73077
+02:40:14.771 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:40:27.347 [RELAY grupo 0] desisti de entregar 602151 bytes para 200.18.102.33:28080: Connection refused (os error 111)
+02:40:29.814 --- Coletando Telemetria ---
+02:40:29.815 Node ID: 1 | Memory Free: 83.78% | CPU Free: 98.61% | Functions: 24 | Health: 182.38849
+02:40:29.816 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:40:34.801 [RELAY grupo 0] desisti de entregar 4915239 bytes para 200.18.102.33:28080: Connection refused (os error 111)
+02:40:44.856 --- Coletando Telemetria ---
+02:40:44.857 Node ID: 1 | Memory Free: 83.82% | CPU Free: 98.57% | Functions: 24 | Health: 182.38722
+02:40:44.858 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:40:59.861 --- Coletando Telemetria ---
+02:40:59.862 Node ID: 1 | Memory Free: 83.85% | CPU Free: 99.88% | Functions: 24 | Health: 183.7233
+02:40:59.863 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:41:04.654 [RELAY grupo 0] desisti de entregar 602151 bytes para 200.18.102.33:28080: Connection refused (os error 111)
+02:41:14.908 --- Coletando Telemetria ---
+02:41:14.910 Node ID: 1 | Memory Free: 83.84% | CPU Free: 99.86% | Functions: 24 | Health: 183.70251
+02:41:14.911 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:41:29.910 --- Coletando Telemetria ---
+02:41:29.911 Node ID: 1 | Memory Free: 83.61% | CPU Free: 98.52% | Functions: 24 | Health: 182.12943
+02:41:29.913 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:41:36.554 [RELAY grupo 0] desisti de entregar 602151 bytes para 200.18.102.33:28080: Connection refused (os error 111)
+02:41:44.954 --- Coletando Telemetria ---
+02:41:44.955 Node ID: 1 | Memory Free: 83.77% | CPU Free: 99.86% | Functions: 24 | Health: 183.62659
+02:41:44.956 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:41:46.126 [RELAY grupo 0] desisti de entregar 4915239 bytes para 200.18.102.33:28080: Connection refused (os error 111)
+02:41:59.957 --- Coletando Telemetria ---
+02:41:59.958 Node ID: 1 | Memory Free: 83.78% | CPU Free: 98.75% | Functions: 24 | Health: 182.53839
+02:41:59.959 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:42:15.007 --- Coletando Telemetria ---
+02:42:15.008 Node ID: 1 | Memory Free: 83.85% | CPU Free: 99.85% | Functions: 24 | Health: 183.69781
+02:42:15.009 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:42:30.014 --- Coletando Telemetria ---
+02:42:30.015 Node ID: 1 | Memory Free: 83.85% | CPU Free: 99.87% | Functions: 24 | Health: 183.72095
+02:42:30.016 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:38:42.433     Finished `release` profile [optimized] target(s) in 0.07s
+03:38:42.434      Running `target/release/sys 1 200.18.102.33`
+03:38:42.435 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+03:38:42.460 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+03:38:42.461 [GROUPS] Kernels novos em assignments: [1, 4, 20, 2, 13, 16, 7, 17, 21, 10, 23, 24, 12, 18, 11, 19, 22, 15, 5, 8, 9, 6, 3, 14] — build isolado.
+03:38:42.462 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:38:42.514 [PREBUILT] /tmp/same24gpu.wasm -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm (sem compilar)
+03:38:42.515 [BUILD] Grupo 0 compilado com sucesso.
+03:38:42.517 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+03:38:42.519 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:38:42.787 [HOST] Instanciando o componente...
+03:38:42.788 [HOST] Buscando exportação wasi:cli/run...
+03:38:42.789 [HOST] Executando run() no componente...
+03:38:42.790 Listening on 200.18.102.33:28080
+03:38:42.790 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+03:38:57.474 --- Coletando Telemetria ---
+03:38:57.475 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.57% | Functions: 24 | Health: 182.95862
+03:38:57.476 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:39:12.507 --- Coletando Telemetria ---
+03:39:12.508 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.84% | Functions: 24 | Health: 183.23557
+03:39:12.509 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:39:23.162 [GPU4C] device do grupo: vendor='32902' device='42880'
+03:39:27.538 --- Coletando Telemetria ---
+03:39:27.539 Node ID: 1 | Memory Free: 82.68% | CPU Free: 98.47% | Functions: 24 | Health: 181.14828
+03:39:27.540 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:39:42.572 --- Coletando Telemetria ---
+03:39:42.573 Node ID: 1 | Memory Free: 82.68% | CPU Free: 98.72% | Functions: 24 | Health: 181.40761
+03:39:42.574 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:39:57.605 --- Coletando Telemetria ---
+03:39:57.606 Node ID: 1 | Memory Free: 82.70% | CPU Free: 99.80% | Functions: 24 | Health: 182.50174
+03:39:57.607 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).

@@ -1,0 +1,26 @@
+\begin{table}[t]
+\caption{Where each part of ResNet-18 (steps 1--40) runs while the T1000 is taken, and the mean result of two runs.}
+\label{tab:tmig-points}
+\small
+\begin{tabular}{lllrr}
+\toprule
+ & T1000 & Moved to & Inference (ms) & App (GFLOP/s) \\
+\midrule
+A & 1--40 (shared with the app) & --- & 98 & 100 \\
+B & --- & RTX 4050 (remote): 1--40 & 36 & 192 \\
+C & --- & Intel iGPU: 1--40 & 278 & 201 \\
+D & --- & local CPU: 1--40 & 1447 & 192 \\
+E & 1--10 & RTX 4050 (remote): 11--40 & 62 & 149 \\
+F & 29--40 & RTX 4050 (remote): 1--28 & 55 & 143 \\
+G & 1--19 & RTX 4050 (remote): 20--40 & 76 & 127 \\
+H & 20--40 & RTX 4050 (remote): 1--19 & 76 & 124 \\
+I & 11--40 & RTX 4050 (remote): 1--10 & 97 & 118 \\
+J & 1--28 & RTX 4050 (remote): 29--40 & 92 & 112 \\
+K & 1--19 & Intel iGPU: 20--40 & 197 & 169 \\
+L & 20--40 & local CPU: 1--19 & 830 & 188 \\
+\midrule
+-- & 1--40 (alone, no app) & --- & 49.6 & --- \\
+-- & app alone & --- & --- & 212 \\
+\bottomrule
+\end{tabular}
+\end{table}

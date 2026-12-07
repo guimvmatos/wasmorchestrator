@@ -1,0 +1,1540 @@
+02:28:43.352     Finished `release` profile [optimized] target(s) in 0.01s
+02:28:43.353      Running `target/release/sys 1 200.18.102.33`
+02:28:43.354 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+02:28:43.381 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+02:28:43.382 [GROUPS] Kernels novos em assignments: [24, 11, 2, 18, 21, 6, 3, 14, 5, 9, 8, 15, 22, 19, 1, 4, 7, 12, 10, 13, 16, 20, 23, 17] — build isolado.
+02:28:43.383 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:28:43.417 warning: `wkg wit <command>` is deprecated
+02:28:43.418    help: use `wkg <command>` instead
+02:28:45.494    Compiling target_component v0.1.0 (/home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component)
+02:28:46.411 warning: fields `node_scores` and `assignments` are never read
+02:28:46.412    --> src/lib.rs:411:5
+02:28:46.413     |
+02:28:46.414 409 | struct RoutingTable {
+02:28:46.415     |        ------------ fields in this struct
+02:28:46.417 410 |     table: std::collections::HashMap<u8, String>,
+02:28:46.418 411 |     node_scores: std::collections::HashMap<u8, f32>,
+02:28:46.419     |     ^^^^^^^^^^^
+02:28:46.420 412 |     assignments: HashMap<u8, Vec<u8>>,
+02:28:46.420     |     ^^^^^^^^^^^
+02:28:46.421     |
+02:28:46.422     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+02:28:46.423 
+02:28:46.423 warning: fields `const_shape` and `mode` are never read
+02:28:46.424    --> src/lib.rs:617:5
+02:28:46.425     |
+02:28:46.425 575 | struct LayerParams {
+02:28:46.426     |        ----------- fields in this struct
+02:28:46.427 ...
+02:28:46.427 617 |     const_shape: Vec<u32>,
+02:28:46.428     |     ^^^^^^^^^^^
+02:28:46.429 ...
+02:28:46.430 637 |     mode: String,
+02:28:46.430     |     ^^^^
+02:28:46.431     |
+02:28:46.432     = note: `LayerParams` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+02:28:46.432 
+02:28:46.433 warning: field `model` is never read
+02:28:46.433    --> src/lib.rs:698:5
+02:28:46.434     |
+02:28:46.435 697 | struct ModelGraph {
+02:28:46.435     |        ---------- field in this struct
+02:28:46.436 698 |     model: String,
+02:28:46.436     |     ^^^^^
+02:28:46.437     |
+02:28:46.438     = note: `ModelGraph` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+02:28:46.438 
+02:28:47.457 warning: `target_component` (lib) generated 3 warnings
+02:28:47.458     Finished `release` profile [optimized] target(s) in 2.06s
+02:28:48.411 [*] Kernels incluídos neste nó: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+02:28:48.413 [*] Variantes: {1: 'gpu', 2: 'gpu', 3: 'cpu', 4: 'gpu', 5: 'cpu', 6: 'gpu', 7: 'cpu', 8: 'gpu', 9: 'cpu', 10: 'cpu', 11: 'cpu', 12: 'cpu', 13: 'cpu', 14: 'cpu', 15: 'cpu', 16: 'cpu', 17: 'cpu', 18: 'cpu', 19: 'cpu', 20: 'cpu', 21: 'cpu', 22: 'cpu', 23: 'gpu', 24: 'gpu'}
+02:28:48.414 [*] Kernels NÃO incluídos serão despachados por rede via routing_table.json em runtime.
+02:28:48.415  -> wit/world.wit gerado.
+02:28:48.416  -> wkg.toml gerado.
+02:28:48.417  -> src/lib.rs gerado.
+02:28:48.417 [*] Atualizando dependências WIT com wkg...
+02:28:48.418 [*] Compilando componente receiver com Cargo...
+02:28:48.419 [*] Artefato base localizado: /home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component/target/wasm32-wasip2/release/target_component.wasm
+02:28:48.420 [*] Compondo kernels via WAC...
+02:28:48.420  -> Plugando Kernel 1 (conv, gpu)...
+02:28:48.421  -> Plugando Kernel 2 (bn, gpu)...
+02:28:48.422  -> Plugando Kernel 3 (relu, cpu)...
+02:28:48.423  -> Plugando Kernel 4 (maxpool, gpu)...
+02:28:48.423  -> Plugando Kernel 5 (add, cpu)...
+02:28:48.424  -> Plugando Kernel 6 (gap, gpu)...
+02:28:48.425  -> Plugando Kernel 7 (flatten, cpu)...
+02:28:48.425  -> Plugando Kernel 8 (gemm, gpu)...
+02:28:48.426  -> Plugando Kernel 9 (dropout, cpu)...
+02:28:48.427  -> Plugando Kernel 10 (sigmoid, cpu)...
+02:28:48.427  -> Plugando Kernel 11 (mul, cpu)...
+02:28:48.428  -> Plugando Kernel 12 (silu, cpu)...
+02:28:48.429  -> Plugando Kernel 13 (split, cpu)...
+02:28:48.429  -> Plugando Kernel 14 (concat, cpu)...
+02:28:48.430  -> Plugando Kernel 15 (reshape, cpu)...
+02:28:48.430  -> Plugando Kernel 16 (transpose, cpu)...
+02:28:48.431  -> Plugando Kernel 17 (matmul, cpu)...
+02:28:48.432  -> Plugando Kernel 18 (resize, cpu)...
+02:28:48.432  -> Plugando Kernel 19 (slice, cpu)...
+02:28:48.433  -> Plugando Kernel 20 (sub, cpu)...
+02:28:48.434  -> Plugando Kernel 21 (div, cpu)...
+02:28:48.434  -> Plugando Kernel 22 (softmax, cpu)...
+02:28:48.435  -> Plugando Kernel 23 (convbn, gpu)...
+02:28:48.435  -> Plugando Kernel 24 (convbnrelu, gpu)...
+02:28:48.436  -> Plugando Kernel 3 (relugpu, gpu)...
+02:28:48.437  -> Plugando Kernel 5 (addgpu, gpu)...
+02:28:48.437  -> Plugando Kernel 100 (opsgpu, gpu)...
+02:28:48.438 
+02:28:48.439 [SUCESSO] Componente final gerado com sucesso: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:28:48.439 [BUILD] Grupo 0 compilado com sucesso.
+02:28:48.440 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+02:28:48.648 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:28:48.902 [HOST] Instanciando o componente...
+02:28:48.906 [HOST] Buscando exportação wasi:cli/run...
+02:28:48.907 [HOST] Executando run() no componente...
+02:28:48.910 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+02:28:48.916 Listening on 200.18.102.33:28080
+02:28:58.426 --- Coletando Telemetria ---
+02:28:58.427 Node ID: 1 | Memory Free: 83.59% | CPU Free: 98.61% | Functions: 24 | Health: 182.20255
+02:28:58.428 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:29:03.246 [GPU4C] device do grupo: vendor='4318' device='8112'
+02:29:13.454 --- Coletando Telemetria ---
+02:29:13.456 Node ID: 1 | Memory Free: 83.06% | CPU Free: 98.13% | Functions: 24 | Health: 181.18373
+02:29:13.457 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:29:28.478 --- Coletando Telemetria ---
+02:29:28.479 Node ID: 1 | Memory Free: 83.03% | CPU Free: 97.88% | Functions: 24 | Health: 180.90898
+02:29:28.480 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:29:43.502 --- Coletando Telemetria ---
+02:29:43.503 Node ID: 1 | Memory Free: 82.73% | CPU Free: 97.98% | Functions: 24 | Health: 180.70377
+02:29:43.504 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:29:58.531 --- Coletando Telemetria ---
+02:29:58.532 Node ID: 1 | Memory Free: 80.29% | CPU Free: 95.75% | Functions: 24 | Health: 176.03943
+02:29:58.533 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:30:13.559 --- Coletando Telemetria ---
+02:30:13.561 Node ID: 1 | Memory Free: 80.88% | CPU Free: 99.76% | Functions: 24 | Health: 180.63553
+02:30:13.562 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:30:28.588 --- Coletando Telemetria ---
+02:30:28.589 Node ID: 1 | Memory Free: 80.90% | CPU Free: 96.30% | Functions: 24 | Health: 177.20523
+02:30:28.590 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:30:43.614 --- Coletando Telemetria ---
+02:30:43.615 Node ID: 1 | Memory Free: 81.03% | CPU Free: 99.68% | Functions: 24 | Health: 180.70143
+02:30:43.616 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:30:58.639 --- Coletando Telemetria ---
+02:30:58.640 Node ID: 1 | Memory Free: 81.07% | CPU Free: 98.13% | Functions: 24 | Health: 179.19513
+02:30:58.641 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:31:13.665 --- Coletando Telemetria ---
+02:31:13.666 Node ID: 1 | Memory Free: 80.84% | CPU Free: 95.90% | Functions: 24 | Health: 176.74097
+02:31:13.667 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:31:28.697 --- Coletando Telemetria ---
+02:31:28.698 Node ID: 1 | Memory Free: 80.85% | CPU Free: 98.75% | Functions: 24 | Health: 179.59763
+02:31:28.698 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:31:43.727 --- Coletando Telemetria ---
+02:31:43.728 Node ID: 1 | Memory Free: 81.05% | CPU Free: 99.49% | Functions: 24 | Health: 180.53406
+02:31:43.729 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:31:58.762 --- Coletando Telemetria ---
+02:31:58.764 Node ID: 1 | Memory Free: 81.06% | CPU Free: 99.88% | Functions: 24 | Health: 180.94322
+02:31:58.765 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:32:13.800 --- Coletando Telemetria ---
+02:32:13.801 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.88% | Functions: 24 | Health: 180.9549
+02:32:13.802 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:32:28.834 --- Coletando Telemetria ---
+02:32:28.835 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.84% | Functions: 24 | Health: 180.92313
+02:32:28.837 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:32:43.864 --- Coletando Telemetria ---
+02:32:43.865 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.89% | Functions: 24 | Health: 180.97351
+02:32:43.866 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:32:58.897 --- Coletando Telemetria ---
+02:32:58.898 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.85% | Functions: 24 | Health: 180.93921
+02:32:58.899 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:33:13.932 --- Coletando Telemetria ---
+02:33:13.934 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.88% | Functions: 24 | Health: 180.96393
+02:33:13.935 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:33:28.969 --- Coletando Telemetria ---
+02:33:28.971 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.83% | Functions: 24 | Health: 180.92203
+02:33:28.972 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:33:44.005 --- Coletando Telemetria ---
+02:33:44.007 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.90% | Functions: 24 | Health: 180.98502
+02:33:44.008 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:33:59.041 --- Coletando Telemetria ---
+02:33:59.042 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.84% | Functions: 24 | Health: 180.93192
+02:33:59.043 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:34:14.072 --- Coletando Telemetria ---
+02:34:14.073 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.88% | Functions: 24 | Health: 180.9675
+02:34:14.074 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:34:29.108 --- Coletando Telemetria ---
+02:34:29.109 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.84% | Functions: 24 | Health: 180.93127
+02:34:29.110 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:34:44.144 --- Coletando Telemetria ---
+02:34:44.145 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.89% | Functions: 24 | Health: 180.98239
+02:34:44.146 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:34:59.180 --- Coletando Telemetria ---
+02:34:59.181 Node ID: 1 | Memory Free: 81.09% | CPU Free: 99.86% | Functions: 24 | Health: 180.94614
+02:34:59.182 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:35:14.216 --- Coletando Telemetria ---
+02:35:14.217 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.86% | Functions: 24 | Health: 180.93816
+02:35:14.218 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:35:29.253 --- Coletando Telemetria ---
+02:35:29.254 Node ID: 1 | Memory Free: 81.07% | CPU Free: 99.86% | Functions: 24 | Health: 180.93478
+02:35:29.255 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:35:44.289 --- Coletando Telemetria ---
+02:35:44.290 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.87% | Functions: 24 | Health: 180.94911
+02:35:44.291 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:35:59.326 --- Coletando Telemetria ---
+02:35:59.328 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.87% | Functions: 24 | Health: 180.9514
+02:35:59.329 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:36:14.364 --- Coletando Telemetria ---
+02:36:14.365 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.85% | Functions: 24 | Health: 180.92639
+02:36:14.366 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:36:29.401 --- Coletando Telemetria ---
+02:36:29.402 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.88% | Functions: 24 | Health: 180.9552
+02:36:29.403 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:36:44.437 --- Coletando Telemetria ---
+02:36:44.439 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.85% | Functions: 24 | Health: 180.93251
+02:36:44.439 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:36:59.475 --- Coletando Telemetria ---
+02:36:59.476 Node ID: 1 | Memory Free: 81.08% | CPU Free: 99.89% | Functions: 24 | Health: 180.96484
+02:36:59.477 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:37:14.508 --- Coletando Telemetria ---
+02:37:14.509 Node ID: 1 | Memory Free: 81.07% | CPU Free: 99.84% | Functions: 24 | Health: 180.91412
+02:37:14.510 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:37:29.543 --- Coletando Telemetria ---
+02:37:29.544 Node ID: 1 | Memory Free: 81.07% | CPU Free: 99.88% | Functions: 24 | Health: 180.94778
+02:37:29.545 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:37:44.580 --- Coletando Telemetria ---
+02:37:44.582 Node ID: 1 | Memory Free: 81.07% | CPU Free: 99.90% | Functions: 24 | Health: 180.97372
+02:37:44.583 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:37:56.901     Finished `release` profile [optimized] target(s) in 0.02s
+02:37:56.902      Running `target/release/sys 1 200.18.102.33`
+02:37:56.903 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+02:37:56.927 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+02:37:56.928 [GROUPS] Kernels novos em assignments: [17, 19, 14, 8, 10, 4, 15, 11, 21, 7, 6, 22, 2, 18, 20, 5, 12, 16, 3, 23, 24, 13, 1, 9] — build isolado.
+02:37:56.929 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:37:56.938 [PREBUILT] /tmp/same24gpu.wasm -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm (sem compilar)
+02:37:56.940 [BUILD] Grupo 0 compilado com sucesso.
+02:37:56.941 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+02:37:57.021 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:37:57.287 [HOST] Instanciando o componente...
+02:37:57.288 [HOST] Buscando exportação wasi:cli/run...
+02:37:57.289 [HOST] Executando run() no componente...
+02:37:57.290 Listening on 200.18.102.33:28080
+02:37:57.294 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+02:38:10.919 [GPU4C] device do grupo: vendor='4318' device='8112'
+02:38:11.928 --- Coletando Telemetria ---
+02:38:11.929 Node ID: 1 | Memory Free: 83.02% | CPU Free: 98.24% | Functions: 24 | Health: 181.25208
+02:38:11.930 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:38:26.957 --- Coletando Telemetria ---
+02:38:26.958 Node ID: 1 | Memory Free: 83.25% | CPU Free: 98.50% | Functions: 24 | Health: 181.74731
+02:38:26.959 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:38:41.989 --- Coletando Telemetria ---
+02:38:41.990 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.89% | Functions: 24 | Health: 183.21336
+02:38:41.991 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:43:51.042     Finished `release` profile [optimized] target(s) in 0.03s
+02:43:51.042      Running `target/release/sys 1 200.18.102.33`
+02:43:51.043 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+02:43:51.068 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+02:43:51.068 [GROUPS] Kernels novos em assignments: [6, 7, 14, 20, 15, 19, 21, 22, 12, 8, 3, 9, 24, 16, 23, 5, 10, 13, 4, 11, 17, 2, 18, 1] — build isolado.
+02:43:51.069 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:43:51.085 warning: `wkg wit <command>` is deprecated
+02:43:51.086    help: use `wkg <command>` instead
+02:43:52.321    Compiling target_component v0.1.0 (/home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component)
+02:43:52.934 warning: fields `node_scores` and `assignments` are never read
+02:43:52.935    --> src/lib.rs:411:5
+02:43:52.937     |
+02:43:52.938 409 | struct RoutingTable {
+02:43:52.939     |        ------------ fields in this struct
+02:43:52.940 410 |     table: std::collections::HashMap<u8, String>,
+02:43:52.941 411 |     node_scores: std::collections::HashMap<u8, f32>,
+02:43:52.942     |     ^^^^^^^^^^^
+02:43:52.943 412 |     assignments: HashMap<u8, Vec<u8>>,
+02:43:52.943     |     ^^^^^^^^^^^
+02:43:52.944     |
+02:43:52.945     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+02:43:52.946 
+02:43:52.947 warning: fields `const_shape` and `mode` are never read
+02:43:52.947    --> src/lib.rs:617:5
+02:43:52.948     |
+02:43:52.949 575 | struct LayerParams {
+02:43:52.950     |        ----------- fields in this struct
+02:43:52.950 ...
+02:43:52.951 617 |     const_shape: Vec<u32>,
+02:43:52.951     |     ^^^^^^^^^^^
+02:43:52.952 ...
+02:43:52.953 637 |     mode: String,
+02:43:52.954     |     ^^^^
+02:43:52.954     |
+02:43:52.955     = note: `LayerParams` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+02:43:52.955 
+02:43:52.956 warning: field `model` is never read
+02:43:52.957    --> src/lib.rs:698:5
+02:43:52.957     |
+02:43:52.958 697 | struct ModelGraph {
+02:43:52.958     |        ---------- field in this struct
+02:43:52.959 698 |     model: String,
+02:43:52.960     |     ^^^^^
+02:43:52.960     |
+02:43:52.961     = note: `ModelGraph` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+02:43:52.962 
+02:43:53.908 warning: `target_component` (lib) generated 3 warnings
+02:43:53.909     Finished `release` profile [optimized] target(s) in 1.61s
+02:43:54.823 [*] Kernels incluídos neste nó: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+02:43:54.824 [*] Variantes: {1: 'gpu', 2: 'gpu', 3: 'cpu', 4: 'gpu', 5: 'cpu', 6: 'gpu', 7: 'cpu', 8: 'gpu', 9: 'cpu', 10: 'cpu', 11: 'cpu', 12: 'cpu', 13: 'cpu', 14: 'cpu', 15: 'cpu', 16: 'cpu', 17: 'cpu', 18: 'cpu', 19: 'cpu', 20: 'cpu', 21: 'cpu', 22: 'cpu', 23: 'gpu', 24: 'gpu'}
+02:43:54.825 [*] Kernels NÃO incluídos serão despachados por rede via routing_table.json em runtime.
+02:43:54.826  -> wit/world.wit gerado.
+02:43:54.827  -> wkg.toml gerado.
+02:43:54.828  -> src/lib.rs gerado.
+02:43:54.829 [*] Atualizando dependências WIT com wkg...
+02:43:54.830 [*] Compilando componente receiver com Cargo...
+02:43:54.830 [*] Artefato base localizado: /home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component/target/wasm32-wasip2/release/target_component.wasm
+02:43:54.831 [*] Compondo kernels via WAC...
+02:43:54.832  -> Plugando Kernel 1 (conv, gpu)...
+02:43:54.832  -> Plugando Kernel 2 (bn, gpu)...
+02:43:54.833  -> Plugando Kernel 3 (relu, cpu)...
+02:43:54.834  -> Plugando Kernel 4 (maxpool, gpu)...
+02:43:54.834  -> Plugando Kernel 5 (add, cpu)...
+02:43:54.835  -> Plugando Kernel 6 (gap, gpu)...
+02:43:54.836  -> Plugando Kernel 7 (flatten, cpu)...
+02:43:54.836  -> Plugando Kernel 8 (gemm, gpu)...
+02:43:54.837  -> Plugando Kernel 9 (dropout, cpu)...
+02:43:54.838  -> Plugando Kernel 10 (sigmoid, cpu)...
+02:43:54.838  -> Plugando Kernel 11 (mul, cpu)...
+02:43:54.839  -> Plugando Kernel 12 (silu, cpu)...
+02:43:54.840  -> Plugando Kernel 13 (split, cpu)...
+02:43:54.840  -> Plugando Kernel 14 (concat, cpu)...
+02:43:54.841  -> Plugando Kernel 15 (reshape, cpu)...
+02:43:54.842  -> Plugando Kernel 16 (transpose, cpu)...
+02:43:54.842  -> Plugando Kernel 17 (matmul, cpu)...
+02:43:54.843  -> Plugando Kernel 18 (resize, cpu)...
+02:43:54.843  -> Plugando Kernel 19 (slice, cpu)...
+02:43:54.844  -> Plugando Kernel 20 (sub, cpu)...
+02:43:54.845  -> Plugando Kernel 21 (div, cpu)...
+02:43:54.845  -> Plugando Kernel 22 (softmax, cpu)...
+02:43:54.846  -> Plugando Kernel 23 (convbn, gpu)...
+02:43:54.847  -> Plugando Kernel 24 (convbnrelu, gpu)...
+02:43:54.847  -> Plugando Kernel 3 (relugpu, gpu)...
+02:43:54.848  -> Plugando Kernel 5 (addgpu, gpu)...
+02:43:54.848  -> Plugando Kernel 100 (opsgpu, gpu)...
+02:43:54.849 
+02:43:54.849 [SUCESSO] Componente final gerado com sucesso: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:43:54.850 [BUILD] Grupo 0 compilado com sucesso.
+02:43:54.851 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+02:43:54.904 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+02:43:55.138 [HOST] Instanciando o componente...
+02:43:55.139 [HOST] Buscando exportação wasi:cli/run...
+02:43:55.140 [HOST] Executando run() no componente...
+02:43:55.142 Listening on 200.18.102.33:28080
+02:43:55.143 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+02:44:06.069 --- Coletando Telemetria ---
+02:44:06.070 Node ID: 1 | Memory Free: 83.58% | CPU Free: 98.64% | Functions: 24 | Health: 182.2177
+02:44:06.071 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:44:21.106 --- Coletando Telemetria ---
+02:44:21.107 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.87% | Functions: 24 | Health: 183.48286
+02:44:21.109 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:44:36.142 --- Coletando Telemetria ---
+02:44:36.143 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.83% | Functions: 24 | Health: 183.45557
+02:44:36.144 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:44:51.179 --- Coletando Telemetria ---
+02:44:51.180 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.86% | Functions: 24 | Health: 183.4809
+02:44:51.181 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:45:06.209 --- Coletando Telemetria ---
+02:45:06.210 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.81% | Functions: 24 | Health: 183.43323
+02:45:06.211 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:45:21.242 --- Coletando Telemetria ---
+02:45:21.243 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.86% | Functions: 24 | Health: 183.48108
+02:45:21.244 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:45:36.276 --- Coletando Telemetria ---
+02:45:36.277 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.78% | Functions: 24 | Health: 183.40364
+02:45:36.278 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:45:51.313 --- Coletando Telemetria ---
+02:45:51.314 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.83% | Functions: 24 | Health: 183.456
+02:45:51.315 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:46:06.340 --- Coletando Telemetria ---
+02:46:06.341 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.83% | Functions: 24 | Health: 183.4555
+02:46:06.342 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:46:21.372 --- Coletando Telemetria ---
+02:46:21.373 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.85% | Functions: 24 | Health: 183.47342
+02:46:21.374 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:46:36.409 --- Coletando Telemetria ---
+02:46:36.411 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.80% | Functions: 24 | Health: 183.41832
+02:46:36.412 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:46:51.444 --- Coletando Telemetria ---
+02:46:51.445 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.85% | Functions: 24 | Health: 183.46558
+02:46:51.446 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:47:06.474 --- Coletando Telemetria ---
+02:47:06.475 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.81% | Functions: 24 | Health: 183.42795
+02:47:06.476 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:47:21.509 --- Coletando Telemetria ---
+02:47:21.510 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.81% | Functions: 24 | Health: 183.42989
+02:47:21.511 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:47:36.547 --- Coletando Telemetria ---
+02:47:36.548 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.83% | Functions: 24 | Health: 183.45303
+02:47:36.549 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:47:51.580 --- Coletando Telemetria ---
+02:47:51.582 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.80% | Functions: 24 | Health: 183.4203
+02:47:51.583 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:48:06.612 --- Coletando Telemetria ---
+02:48:06.613 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.86% | Functions: 24 | Health: 183.47565
+02:48:06.614 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:48:21.647 --- Coletando Telemetria ---
+02:48:21.648 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.82% | Functions: 24 | Health: 183.436
+02:48:21.649 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:48:36.681 --- Coletando Telemetria ---
+02:48:36.683 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.86% | Functions: 24 | Health: 183.4758
+02:48:36.684 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:48:51.712 --- Coletando Telemetria ---
+02:48:51.714 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.80% | Functions: 24 | Health: 183.42221
+02:48:51.715 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:49:06.739 --- Coletando Telemetria ---
+02:49:06.740 Node ID: 1 | Memory Free: 83.62% | CPU Free: 99.88% | Functions: 24 | Health: 183.5024
+02:49:06.741 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:49:21.770 --- Coletando Telemetria ---
+02:49:21.771 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.84% | Functions: 24 | Health: 183.45338
+02:49:21.772 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:49:36.807 --- Coletando Telemetria ---
+02:49:36.808 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.87% | Functions: 24 | Health: 183.48422
+02:49:36.809 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:49:51.844 --- Coletando Telemetria ---
+02:49:51.845 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.84% | Functions: 24 | Health: 183.44934
+02:49:51.846 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:50:06.878 --- Coletando Telemetria ---
+02:50:06.879 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.86% | Functions: 24 | Health: 183.47333
+02:50:06.880 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:50:21.916 --- Coletando Telemetria ---
+02:50:21.917 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.89% | Functions: 24 | Health: 183.50298
+02:50:21.918 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:50:36.953 --- Coletando Telemetria ---
+02:50:36.954 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.84% | Functions: 24 | Health: 183.4479
+02:50:36.955 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:50:51.990 --- Coletando Telemetria ---
+02:50:51.991 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.89% | Functions: 24 | Health: 183.50269
+02:50:51.992 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:51:07.024 --- Coletando Telemetria ---
+02:51:07.025 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.87% | Functions: 24 | Health: 183.47563
+02:51:07.026 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:51:22.061 --- Coletando Telemetria ---
+02:51:22.062 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.90% | Functions: 24 | Health: 183.51361
+02:51:22.063 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:51:37.089 --- Coletando Telemetria ---
+02:51:37.091 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.84% | Functions: 24 | Health: 183.44788
+02:51:37.092 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:51:52.121 --- Coletando Telemetria ---
+02:51:52.122 Node ID: 1 | Memory Free: 83.61% | CPU Free: 99.89% | Functions: 24 | Health: 183.50189
+02:51:52.123 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:52:07.152 --- Coletando Telemetria ---
+02:52:07.153 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.85% | Functions: 24 | Health: 183.45648
+02:52:07.154 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:52:22.188 --- Coletando Telemetria ---
+02:52:22.189 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.90% | Functions: 24 | Health: 183.49939
+02:52:22.190 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:52:37.220 --- Coletando Telemetria ---
+02:52:37.221 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.87% | Functions: 24 | Health: 183.4656
+02:52:37.222 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:52:52.252 --- Coletando Telemetria ---
+02:52:52.254 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.85% | Functions: 24 | Health: 183.44688
+02:52:52.255 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:53:07.283 --- Coletando Telemetria ---
+02:53:07.284 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.89% | Functions: 24 | Health: 183.48888
+02:53:07.285 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:53:22.310 --- Coletando Telemetria ---
+02:53:22.311 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.88% | Functions: 24 | Health: 183.47607
+02:53:22.312 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:53:37.341 --- Coletando Telemetria ---
+02:53:37.342 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.88% | Functions: 24 | Health: 183.48108
+02:53:37.343 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:53:52.373 --- Coletando Telemetria ---
+02:53:52.374 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.83% | Functions: 24 | Health: 183.42549
+02:53:52.375 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:54:07.402 --- Coletando Telemetria ---
+02:54:07.403 Node ID: 1 | Memory Free: 83.60% | CPU Free: 99.89% | Functions: 24 | Health: 183.48758
+02:54:07.404 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:54:22.430 --- Coletando Telemetria ---
+02:54:22.431 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.84% | Functions: 24 | Health: 183.42845
+02:54:22.432 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:54:37.459 --- Coletando Telemetria ---
+02:54:37.460 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.89% | Functions: 24 | Health: 183.4848
+02:54:37.461 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:54:52.495 --- Coletando Telemetria ---
+02:54:52.496 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.81% | Functions: 24 | Health: 183.4057
+02:54:52.497 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:55:07.532 --- Coletando Telemetria ---
+02:55:07.533 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.89% | Functions: 24 | Health: 183.48337
+02:55:07.534 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:55:22.566 --- Coletando Telemetria ---
+02:55:22.567 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.84% | Functions: 24 | Health: 183.42714
+02:55:22.568 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:55:37.595 --- Coletando Telemetria ---
+02:55:37.596 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.85% | Functions: 24 | Health: 183.43958
+02:55:37.597 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:55:52.627 --- Coletando Telemetria ---
+02:55:52.628 Node ID: 1 | Memory Free: 83.58% | CPU Free: 99.87% | Functions: 24 | Health: 183.4578
+02:55:52.629 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:56:07.665 --- Coletando Telemetria ---
+02:56:07.665 Node ID: 1 | Memory Free: 83.58% | CPU Free: 99.82% | Functions: 24 | Health: 183.40225
+02:56:07.666 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:56:22.695 --- Coletando Telemetria ---
+02:56:22.697 Node ID: 1 | Memory Free: 83.59% | CPU Free: 99.88% | Functions: 24 | Health: 183.46033
+02:56:22.698 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:56:37.728 --- Coletando Telemetria ---
+02:56:37.729 Node ID: 1 | Memory Free: 83.58% | CPU Free: 99.78% | Functions: 24 | Health: 183.36456
+02:56:37.730 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:56:52.761 --- Coletando Telemetria ---
+02:56:52.762 Node ID: 1 | Memory Free: 83.58% | CPU Free: 99.87% | Functions: 24 | Health: 183.44891
+02:56:52.763 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:57:07.793 --- Coletando Telemetria ---
+02:57:07.795 Node ID: 1 | Memory Free: 83.57% | CPU Free: 99.80% | Functions: 24 | Health: 183.36688
+02:57:07.796 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:57:22.830 --- Coletando Telemetria ---
+02:57:22.831 Node ID: 1 | Memory Free: 83.57% | CPU Free: 99.87% | Functions: 24 | Health: 183.43875
+02:57:22.832 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:57:37.866 --- Coletando Telemetria ---
+02:57:37.867 Node ID: 1 | Memory Free: 83.57% | CPU Free: 99.74% | Functions: 24 | Health: 183.30301
+02:57:37.867 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:57:52.902 --- Coletando Telemetria ---
+02:57:52.903 Node ID: 1 | Memory Free: 83.57% | CPU Free: 99.86% | Functions: 24 | Health: 183.4285
+02:57:52.904 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:58:07.934 --- Coletando Telemetria ---
+02:58:07.935 Node ID: 1 | Memory Free: 83.57% | CPU Free: 99.78% | Functions: 24 | Health: 183.34378
+02:58:07.937 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:58:22.965 --- Coletando Telemetria ---
+02:58:22.966 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.81% | Functions: 24 | Health: 183.37695
+02:58:22.967 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:58:37.998 --- Coletando Telemetria ---
+02:58:38.000 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.88% | Functions: 24 | Health: 183.44493
+02:58:38.001 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:58:53.030 --- Coletando Telemetria ---
+02:58:53.031 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.74% | Functions: 24 | Health: 183.30669
+02:58:53.032 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:59:08.067 --- Coletando Telemetria ---
+02:59:08.068 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.90% | Functions: 24 | Health: 183.45811
+02:59:08.069 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:59:23.096 --- Coletando Telemetria ---
+02:59:23.097 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.88% | Functions: 24 | Health: 183.43753
+02:59:23.098 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:59:38.133 --- Coletando Telemetria ---
+02:59:38.134 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.88% | Functions: 24 | Health: 183.43738
+02:59:38.135 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+02:59:53.163 --- Coletando Telemetria ---
+02:59:53.164 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.85% | Functions: 24 | Health: 183.41173
+02:59:53.165 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:00:08.194 --- Coletando Telemetria ---
+03:00:08.195 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.89% | Functions: 24 | Health: 183.44666
+03:00:08.196 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:00:23.222 --- Coletando Telemetria ---
+03:00:23.224 Node ID: 1 | Memory Free: 83.56% | CPU Free: 99.85% | Functions: 24 | Health: 183.40366
+03:00:23.225 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:00:38.260 --- Coletando Telemetria ---
+03:00:38.261 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.90% | Functions: 24 | Health: 183.447
+03:00:38.262 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:00:53.297 --- Coletando Telemetria ---
+03:00:53.298 Node ID: 1 | Memory Free: 83.45% | CPU Free: 99.49% | Functions: 24 | Health: 182.94382
+03:00:53.300 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:01:08.335 --- Coletando Telemetria ---
+03:01:08.336 Node ID: 1 | Memory Free: 83.49% | CPU Free: 99.89% | Functions: 24 | Health: 183.37384
+03:01:08.337 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:01:23.372 --- Coletando Telemetria ---
+03:01:23.373 Node ID: 1 | Memory Free: 83.50% | CPU Free: 99.87% | Functions: 24 | Health: 183.37201
+03:01:23.374 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:01:38.403 --- Coletando Telemetria ---
+03:01:38.404 Node ID: 1 | Memory Free: 83.51% | CPU Free: 99.87% | Functions: 24 | Health: 183.37907
+03:01:38.406 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:01:53.431 --- Coletando Telemetria ---
+03:01:53.432 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.87% | Functions: 24 | Health: 183.39246
+03:01:53.433 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:02:08.461 --- Coletando Telemetria ---
+03:02:08.462 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.89% | Functions: 24 | Health: 183.41281
+03:02:08.463 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:02:23.497 --- Coletando Telemetria ---
+03:02:23.498 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.86% | Functions: 24 | Health: 183.39177
+03:02:23.499 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:02:38.528 --- Coletando Telemetria ---
+03:02:38.530 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.89% | Functions: 24 | Health: 183.4255
+03:02:38.531 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:02:53.558 --- Coletando Telemetria ---
+03:02:53.559 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.85% | Functions: 24 | Health: 183.38467
+03:02:53.561 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:03:08.587 --- Coletando Telemetria ---
+03:03:08.588 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.87% | Functions: 24 | Health: 183.41095
+03:03:08.589 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:03:23.620 --- Coletando Telemetria ---
+03:03:23.621 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.87% | Functions: 24 | Health: 183.40784
+03:03:23.622 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:03:38.651 --- Coletando Telemetria ---
+03:03:38.652 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.86% | Functions: 24 | Health: 183.39458
+03:03:38.653 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:03:53.680 --- Coletando Telemetria ---
+03:03:53.681 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.87% | Functions: 24 | Health: 183.4071
+03:03:53.682 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:04:08.714 --- Coletando Telemetria ---
+03:04:08.715 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.84% | Functions: 24 | Health: 183.37895
+03:04:08.716 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:04:23.749 --- Coletando Telemetria ---
+03:04:23.750 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.86% | Functions: 24 | Health: 183.39893
+03:04:23.751 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:04:38.777 --- Coletando Telemetria ---
+03:04:38.779 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.86% | Functions: 24 | Health: 183.39508
+03:04:38.780 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:04:53.810 --- Coletando Telemetria ---
+03:04:53.811 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.88% | Functions: 24 | Health: 183.40707
+03:04:53.812 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:05:08.842 --- Coletando Telemetria ---
+03:05:08.843 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.87% | Functions: 24 | Health: 183.39859
+03:05:08.844 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:05:23.875 --- Coletando Telemetria ---
+03:05:23.876 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.87% | Functions: 24 | Health: 183.39854
+03:05:23.878 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:05:38.913 --- Coletando Telemetria ---
+03:05:38.914 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.86% | Functions: 24 | Health: 183.38542
+03:05:38.915 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:05:53.949 --- Coletando Telemetria ---
+03:05:53.950 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.86% | Functions: 24 | Health: 183.38948
+03:05:53.951 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:06:08.980 --- Coletando Telemetria ---
+03:06:08.981 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.87% | Functions: 24 | Health: 183.39505
+03:06:08.982 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:06:24.012 --- Coletando Telemetria ---
+03:06:24.013 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.81% | Functions: 24 | Health: 183.33702
+03:06:24.014 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:06:39.045 --- Coletando Telemetria ---
+03:06:39.046 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.89% | Functions: 24 | Health: 183.4144
+03:06:39.047 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:06:54.077 --- Coletando Telemetria ---
+03:06:54.078 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.84% | Functions: 24 | Health: 183.36719
+03:06:54.079 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:07:09.110 --- Coletando Telemetria ---
+03:07:09.111 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.87% | Functions: 24 | Health: 183.39792
+03:07:09.112 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:07:24.144 --- Coletando Telemetria ---
+03:07:24.145 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.82% | Functions: 24 | Health: 183.34299
+03:07:24.146 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:07:39.172 --- Coletando Telemetria ---
+03:07:39.173 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.88% | Functions: 24 | Health: 183.39996
+03:07:39.174 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:07:54.205 --- Coletando Telemetria ---
+03:07:54.206 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.85% | Functions: 24 | Health: 183.37186
+03:07:54.207 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:08:09.242 --- Coletando Telemetria ---
+03:08:09.243 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.85% | Functions: 24 | Health: 183.37442
+03:08:09.244 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:08:24.280 --- Coletando Telemetria ---
+03:08:24.281 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.80% | Functions: 24 | Health: 183.32907
+03:08:24.282 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:08:39.310 --- Coletando Telemetria ---
+03:08:39.311 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.86% | Functions: 24 | Health: 183.3868
+03:08:39.312 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:08:54.343 --- Coletando Telemetria ---
+03:08:54.344 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.85% | Functions: 24 | Health: 183.37827
+03:08:54.345 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:09:09.372 --- Coletando Telemetria ---
+03:09:09.374 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.84% | Functions: 24 | Health: 183.36246
+03:09:09.375 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:09:24.405 --- Coletando Telemetria ---
+03:09:24.406 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.85% | Functions: 24 | Health: 183.3703
+03:09:24.407 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:09:39.434 --- Coletando Telemetria ---
+03:09:39.435 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.84% | Functions: 24 | Health: 183.35825
+03:09:39.436 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:09:54.469 --- Coletando Telemetria ---
+03:09:54.471 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.85% | Functions: 24 | Health: 183.3736
+03:09:54.472 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:10:09.505 --- Coletando Telemetria ---
+03:10:09.506 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.80% | Functions: 24 | Health: 183.3538
+03:10:09.507 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:10:24.536 --- Coletando Telemetria ---
+03:10:24.537 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.85% | Functions: 24 | Health: 183.40578
+03:10:24.538 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:10:39.572 --- Coletando Telemetria ---
+03:10:39.573 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.83% | Functions: 24 | Health: 183.37305
+03:10:39.574 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:10:54.610 --- Coletando Telemetria ---
+03:10:54.611 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.79% | Functions: 24 | Health: 183.33531
+03:10:54.612 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:11:09.648 --- Coletando Telemetria ---
+03:11:09.649 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.78% | Functions: 24 | Health: 183.32495
+03:11:09.650 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:11:24.683 --- Coletando Telemetria ---
+03:11:24.684 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.82% | Functions: 24 | Health: 183.36407
+03:11:24.685 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:11:39.712 --- Coletando Telemetria ---
+03:11:39.713 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.81% | Functions: 24 | Health: 183.35802
+03:11:39.714 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:11:54.748 --- Coletando Telemetria ---
+03:11:54.749 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.75% | Functions: 24 | Health: 183.30106
+03:11:54.750 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:12:09.778 --- Coletando Telemetria ---
+03:12:09.779 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.78% | Functions: 24 | Health: 183.33212
+03:12:09.780 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:12:24.809 --- Coletando Telemetria ---
+03:12:24.810 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.74% | Functions: 24 | Health: 183.29073
+03:12:24.811 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:12:39.845 --- Coletando Telemetria ---
+03:12:39.846 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.76% | Functions: 24 | Health: 183.31046
+03:12:39.847 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:12:54.882 --- Coletando Telemetria ---
+03:12:54.883 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.71% | Functions: 24 | Health: 183.25238
+03:12:54.884 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:13:09.919 --- Coletando Telemetria ---
+03:13:09.921 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.75% | Functions: 24 | Health: 183.29887
+03:13:09.922 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:13:24.955 --- Coletando Telemetria ---
+03:13:24.956 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.70% | Functions: 24 | Health: 183.25018
+03:13:24.957 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:13:39.991 --- Coletando Telemetria ---
+03:13:39.992 Node ID: 1 | Memory Free: 83.55% | CPU Free: 99.72% | Functions: 24 | Health: 183.26898
+03:13:39.993 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:13:55.028 --- Coletando Telemetria ---
+03:13:55.029 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.68% | Functions: 24 | Health: 183.21756
+03:13:55.030 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:14:10.060 --- Coletando Telemetria ---
+03:14:10.062 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.67% | Functions: 24 | Health: 183.20541
+03:14:10.063 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:14:25.098 --- Coletando Telemetria ---
+03:14:25.099 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.69% | Functions: 24 | Health: 183.2207
+03:14:25.101 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:14:40.136 --- Coletando Telemetria ---
+03:14:40.137 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.69% | Functions: 24 | Health: 183.2244
+03:14:40.138 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:14:55.170 --- Coletando Telemetria ---
+03:14:55.171 Node ID: 1 | Memory Free: 83.54% | CPU Free: 99.61% | Functions: 24 | Health: 183.15361
+03:14:55.172 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:15:10.206 --- Coletando Telemetria ---
+03:15:10.207 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.62% | Functions: 24 | Health: 183.15414
+03:15:10.208 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:15:25.244 --- Coletando Telemetria ---
+03:15:25.245 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.71% | Functions: 24 | Health: 183.23386
+03:15:25.246 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:15:40.282 --- Coletando Telemetria ---
+03:15:40.283 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.73% | Functions: 24 | Health: 183.26007
+03:15:40.284 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:15:55.319 --- Coletando Telemetria ---
+03:15:55.320 Node ID: 1 | Memory Free: 83.53% | CPU Free: 99.72% | Functions: 24 | Health: 183.25243
+03:15:55.321 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:16:10.351 --- Coletando Telemetria ---
+03:16:10.353 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.72% | Functions: 24 | Health: 183.24524
+03:16:10.354 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:16:25.386 --- Coletando Telemetria ---
+03:16:25.387 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.74% | Functions: 24 | Health: 183.26659
+03:16:25.388 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:16:40.423 --- Coletando Telemetria ---
+03:16:40.424 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.79% | Functions: 24 | Health: 183.30957
+03:16:40.425 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:16:55.461 --- Coletando Telemetria ---
+03:16:55.462 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.79% | Functions: 24 | Health: 183.30418
+03:16:55.463 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:17:10.499 --- Coletando Telemetria ---
+03:17:10.500 Node ID: 1 | Memory Free: 83.51% | CPU Free: 99.81% | Functions: 24 | Health: 183.32799
+03:17:10.501 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:17:25.536 --- Coletando Telemetria ---
+03:17:25.537 Node ID: 1 | Memory Free: 83.52% | CPU Free: 99.81% | Functions: 24 | Health: 183.32169
+03:17:25.538 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:17:40.573 --- Coletando Telemetria ---
+03:17:40.574 Node ID: 1 | Memory Free: 83.51% | CPU Free: 99.85% | Functions: 24 | Health: 183.36194
+03:17:40.575 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:17:55.610 --- Coletando Telemetria ---
+03:17:55.611 Node ID: 1 | Memory Free: 83.51% | CPU Free: 99.84% | Functions: 24 | Health: 183.34766
+03:17:55.612 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:18:10.646 --- Coletando Telemetria ---
+03:18:10.647 Node ID: 1 | Memory Free: 83.50% | CPU Free: 99.86% | Functions: 24 | Health: 183.36739
+03:18:10.648 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:18:25.684 --- Coletando Telemetria ---
+03:18:25.685 Node ID: 1 | Memory Free: 83.50% | CPU Free: 99.84% | Functions: 24 | Health: 183.33966
+03:18:25.686 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:18:40.722 --- Coletando Telemetria ---
+03:18:40.723 Node ID: 1 | Memory Free: 83.50% | CPU Free: 99.88% | Functions: 24 | Health: 183.37614
+03:18:40.724 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:18:55.758 --- Coletando Telemetria ---
+03:18:55.759 Node ID: 1 | Memory Free: 83.49% | CPU Free: 99.84% | Functions: 24 | Health: 183.32555
+03:18:55.760 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:19:10.790 --- Coletando Telemetria ---
+03:19:10.791 Node ID: 1 | Memory Free: 83.49% | CPU Free: 99.88% | Functions: 24 | Health: 183.37303
+03:19:10.792 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:19:25.815 --- Coletando Telemetria ---
+03:19:25.816 Node ID: 1 | Memory Free: 83.49% | CPU Free: 99.83% | Functions: 24 | Health: 183.31476
+03:19:25.817 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:19:40.849 --- Coletando Telemetria ---
+03:19:40.850 Node ID: 1 | Memory Free: 83.48% | CPU Free: 99.89% | Functions: 24 | Health: 183.36609
+03:19:40.851 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:19:55.886 --- Coletando Telemetria ---
+03:19:55.887 Node ID: 1 | Memory Free: 83.48% | CPU Free: 99.86% | Functions: 24 | Health: 183.33571
+03:19:55.888 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:20:10.920 --- Coletando Telemetria ---
+03:20:10.922 Node ID: 1 | Memory Free: 83.47% | CPU Free: 99.80% | Functions: 24 | Health: 183.27234
+03:20:10.923 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:20:25.954 --- Coletando Telemetria ---
+03:20:25.955 Node ID: 1 | Memory Free: 83.48% | CPU Free: 99.84% | Functions: 24 | Health: 183.31956
+03:20:25.956 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:20:40.990 --- Coletando Telemetria ---
+03:20:40.991 Node ID: 1 | Memory Free: 83.47% | CPU Free: 99.85% | Functions: 24 | Health: 183.31741
+03:20:40.992 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:20:56.026 --- Coletando Telemetria ---
+03:20:56.028 Node ID: 1 | Memory Free: 83.47% | CPU Free: 99.86% | Functions: 24 | Health: 183.32156
+03:20:56.029 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:21:11.058 --- Coletando Telemetria ---
+03:21:11.059 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.83% | Functions: 24 | Health: 183.2942
+03:21:11.060 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:21:26.094 --- Coletando Telemetria ---
+03:21:26.096 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.85% | Functions: 24 | Health: 183.31314
+03:21:26.097 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:21:41.132 --- Coletando Telemetria ---
+03:21:41.133 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.83% | Functions: 24 | Health: 183.28395
+03:21:41.134 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:21:56.170 --- Coletando Telemetria ---
+03:21:56.171 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.83% | Functions: 24 | Health: 183.29037
+03:21:56.172 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:22:11.208 --- Coletando Telemetria ---
+03:22:11.209 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.84% | Functions: 24 | Health: 183.29587
+03:22:11.210 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:22:26.246 --- Coletando Telemetria ---
+03:22:26.247 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.79% | Functions: 24 | Health: 183.24265
+03:22:26.248 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:22:41.283 --- Coletando Telemetria ---
+03:22:41.285 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.81% | Functions: 24 | Health: 183.27252
+03:22:41.286 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:22:56.309 --- Coletando Telemetria ---
+03:22:56.310 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.78% | Functions: 24 | Health: 183.23166
+03:22:56.311 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:23:11.341 --- Coletando Telemetria ---
+03:23:11.342 Node ID: 1 | Memory Free: 83.46% | CPU Free: 99.81% | Functions: 24 | Health: 183.26834
+03:23:11.343 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:23:26.371 --- Coletando Telemetria ---
+03:23:26.373 Node ID: 1 | Memory Free: 83.45% | CPU Free: 99.76% | Functions: 24 | Health: 183.21146
+03:23:26.374 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:23:41.409 --- Coletando Telemetria ---
+03:23:41.410 Node ID: 1 | Memory Free: 83.45% | CPU Free: 99.77% | Functions: 24 | Health: 183.2189
+03:23:41.411 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:23:56.443 --- Coletando Telemetria ---
+03:23:56.444 Node ID: 1 | Memory Free: 83.45% | CPU Free: 99.70% | Functions: 24 | Health: 183.15448
+03:23:56.445 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:24:11.481 --- Coletando Telemetria ---
+03:24:11.482 Node ID: 1 | Memory Free: 83.45% | CPU Free: 99.73% | Functions: 24 | Health: 183.1832
+03:24:11.483 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:24:26.516 --- Coletando Telemetria ---
+03:24:26.517 Node ID: 1 | Memory Free: 83.44% | CPU Free: 99.65% | Functions: 24 | Health: 183.09555
+03:24:26.518 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:24:41.548 --- Coletando Telemetria ---
+03:24:41.549 Node ID: 1 | Memory Free: 83.44% | CPU Free: 99.73% | Functions: 24 | Health: 183.17178
+03:24:41.550 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:24:56.585 --- Coletando Telemetria ---
+03:24:56.586 Node ID: 1 | Memory Free: 83.44% | CPU Free: 99.63% | Functions: 24 | Health: 183.06848
+03:24:56.587 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:25:11.622 --- Coletando Telemetria ---
+03:25:11.623 Node ID: 1 | Memory Free: 83.42% | CPU Free: 99.61% | Functions: 24 | Health: 183.03351
+03:25:11.624 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:25:26.652 --- Coletando Telemetria ---
+03:25:26.653 Node ID: 1 | Memory Free: 83.42% | CPU Free: 99.61% | Functions: 24 | Health: 183.03693
+03:25:26.655 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:25:41.682 --- Coletando Telemetria ---
+03:25:41.683 Node ID: 1 | Memory Free: 83.42% | CPU Free: 99.56% | Functions: 24 | Health: 182.98105
+03:25:41.684 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:25:56.714 --- Coletando Telemetria ---
+03:25:56.715 Node ID: 1 | Memory Free: 83.42% | CPU Free: 99.63% | Functions: 24 | Health: 183.0509
+03:25:56.716 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:26:11.739 --- Coletando Telemetria ---
+03:26:11.741 Node ID: 1 | Memory Free: 83.42% | CPU Free: 99.62% | Functions: 24 | Health: 183.03722
+03:26:11.742 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:26:26.764 --- Coletando Telemetria ---
+03:26:26.765 Node ID: 1 | Memory Free: 83.41% | CPU Free: 99.64% | Functions: 24 | Health: 183.04103
+03:26:26.766 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:26:41.788 --- Coletando Telemetria ---
+03:26:41.789 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.70% | Functions: 24 | Health: 183.106
+03:26:41.790 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:26:56.826 --- Coletando Telemetria ---
+03:26:56.827 Node ID: 1 | Memory Free: 83.41% | CPU Free: 99.64% | Functions: 24 | Health: 183.04436
+03:26:56.828 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:27:11.860 --- Coletando Telemetria ---
+03:27:11.861 Node ID: 1 | Memory Free: 83.41% | CPU Free: 99.60% | Functions: 24 | Health: 183.00221
+03:27:11.862 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:27:26.896 --- Coletando Telemetria ---
+03:27:26.897 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.64% | Functions: 24 | Health: 183.04272
+03:27:26.898 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:27:41.931 --- Coletando Telemetria ---
+03:27:41.932 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.76% | Functions: 24 | Health: 183.15315
+03:27:41.933 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:27:56.963 --- Coletando Telemetria ---
+03:27:56.965 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.75% | Functions: 24 | Health: 183.14627
+03:27:56.966 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:28:11.997 --- Coletando Telemetria ---
+03:28:11.998 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.74% | Functions: 24 | Health: 183.14015
+03:28:11.999 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:28:27.034 --- Coletando Telemetria ---
+03:28:27.036 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.75% | Functions: 24 | Health: 183.14447
+03:28:27.037 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:28:42.070 --- Coletando Telemetria ---
+03:28:42.072 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.77% | Functions: 24 | Health: 183.16412
+03:28:42.073 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:28:57.103 --- Coletando Telemetria ---
+03:28:57.104 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.78% | Functions: 24 | Health: 183.17403
+03:28:57.105 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:29:12.138 --- Coletando Telemetria ---
+03:29:12.139 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.85% | Functions: 24 | Health: 183.25139
+03:29:12.140 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:29:27.173 --- Coletando Telemetria ---
+03:29:27.175 Node ID: 1 | Memory Free: 83.40% | CPU Free: 99.81% | Functions: 24 | Health: 183.2135
+03:29:27.176 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:29:42.207 --- Coletando Telemetria ---
+03:29:42.208 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.88% | Functions: 24 | Health: 183.2686
+03:29:42.209 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:29:57.242 --- Coletando Telemetria ---
+03:29:57.243 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.84% | Functions: 24 | Health: 183.23827
+03:29:57.244 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:30:12.280 --- Coletando Telemetria ---
+03:30:12.281 Node ID: 1 | Memory Free: 83.39% | CPU Free: 99.86% | Functions: 24 | Health: 183.25558
+03:30:12.282 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:30:27.316 --- Coletando Telemetria ---
+03:30:27.317 Node ID: 1 | Memory Free: 83.38% | CPU Free: 99.85% | Functions: 24 | Health: 183.23343
+03:30:27.318 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:30:42.349 --- Coletando Telemetria ---
+03:30:42.350 Node ID: 1 | Memory Free: 83.35% | CPU Free: 99.86% | Functions: 24 | Health: 183.21512
+03:30:42.351 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:30:57.387 --- Coletando Telemetria ---
+03:30:57.388 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.87% | Functions: 24 | Health: 183.23424
+03:30:57.389 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:31:12.424 --- Coletando Telemetria ---
+03:31:12.426 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.87% | Functions: 24 | Health: 183.23245
+03:31:12.427 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:31:27.460 --- Coletando Telemetria ---
+03:31:27.461 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.88% | Functions: 24 | Health: 183.24203
+03:31:27.462 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:31:42.495 --- Coletando Telemetria ---
+03:31:42.496 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.87% | Functions: 24 | Health: 183.22995
+03:31:42.497 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:31:57.530 --- Coletando Telemetria ---
+03:31:57.531 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.88% | Functions: 24 | Health: 183.24158
+03:31:57.532 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:32:12.565 --- Coletando Telemetria ---
+03:32:12.567 Node ID: 1 | Memory Free: 83.37% | CPU Free: 99.85% | Functions: 24 | Health: 183.21953
+03:32:12.568 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:32:27.603 --- Coletando Telemetria ---
+03:32:27.604 Node ID: 1 | Memory Free: 83.37% | CPU Free: 99.88% | Functions: 24 | Health: 183.24255
+03:32:27.605 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:32:42.638 --- Coletando Telemetria ---
+03:32:42.639 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.87% | Functions: 24 | Health: 183.2315
+03:32:42.640 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:32:57.675 --- Coletando Telemetria ---
+03:32:57.676 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.88% | Functions: 24 | Health: 183.24582
+03:32:57.678 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:33:12.712 --- Coletando Telemetria ---
+03:33:12.714 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.86% | Functions: 24 | Health: 183.21938
+03:33:12.715 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:33:27.750 --- Coletando Telemetria ---
+03:33:27.751 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.88% | Functions: 24 | Health: 183.23474
+03:33:27.752 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:33:42.788 --- Coletando Telemetria ---
+03:33:42.789 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.90% | Functions: 24 | Health: 183.25296
+03:33:42.790 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:33:57.827 --- Coletando Telemetria ---
+03:33:57.828 Node ID: 1 | Memory Free: 83.36% | CPU Free: 99.84% | Functions: 24 | Health: 183.20146
+03:33:57.829 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:34:03.557 [GPU4C] device do grupo: vendor='4318' device='8112'
+03:34:12.857 --- Coletando Telemetria ---
+03:34:12.858 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.70% | Functions: 24 | Health: 182.76959
+03:34:12.859 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:40:37.803     Finished `release` profile [optimized] target(s) in 0.01s
+03:40:37.804      Running `target/release/sys 1 200.18.102.33`
+03:40:37.805 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+03:40:37.830 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+03:40:37.830 [GROUPS] Kernels novos em assignments: [7, 19, 9, 2, 10, 23, 22, 6, 16, 21, 15, 17, 18, 20, 12, 8, 5, 11, 24, 1, 3, 14, 4, 13] — build isolado.
+03:40:37.831 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:40:37.847 warning: `wkg wit <command>` is deprecated
+03:40:37.848    help: use `wkg <command>` instead
+03:40:38.920    Compiling target_component v0.1.0 (/home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component)
+03:40:39.531 warning: fields `node_scores` and `assignments` are never read
+03:40:39.533    --> src/lib.rs:411:5
+03:40:39.534     |
+03:40:39.535 409 | struct RoutingTable {
+03:40:39.536     |        ------------ fields in this struct
+03:40:39.537 410 |     table: std::collections::HashMap<u8, String>,
+03:40:39.538 411 |     node_scores: std::collections::HashMap<u8, f32>,
+03:40:39.539     |     ^^^^^^^^^^^
+03:40:39.539 412 |     assignments: HashMap<u8, Vec<u8>>,
+03:40:39.540     |     ^^^^^^^^^^^
+03:40:39.541     |
+03:40:39.542     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+03:40:39.543 
+03:40:39.543 warning: fields `const_shape` and `mode` are never read
+03:40:39.544    --> src/lib.rs:617:5
+03:40:39.545     |
+03:40:39.546 575 | struct LayerParams {
+03:40:39.546     |        ----------- fields in this struct
+03:40:39.547 ...
+03:40:39.548 617 |     const_shape: Vec<u32>,
+03:40:39.549     |     ^^^^^^^^^^^
+03:40:39.549 ...
+03:40:39.550 637 |     mode: String,
+03:40:39.551     |     ^^^^
+03:40:39.551     |
+03:40:39.552     = note: `LayerParams` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+03:40:39.553 
+03:40:39.554 warning: field `model` is never read
+03:40:39.554    --> src/lib.rs:698:5
+03:40:39.555     |
+03:40:39.556 697 | struct ModelGraph {
+03:40:39.556     |        ---------- field in this struct
+03:40:39.557 698 |     model: String,
+03:40:39.557     |     ^^^^^
+03:40:39.558     |
+03:40:39.559     = note: `ModelGraph` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+03:40:39.559 
+03:40:40.508 warning: `target_component` (lib) generated 3 warnings
+03:40:40.509     Finished `release` profile [optimized] target(s) in 1.61s
+03:40:41.423 [*] Kernels incluídos neste nó: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+03:40:41.424 [*] Variantes: {1: 'gpu', 2: 'gpu', 3: 'cpu', 4: 'gpu', 5: 'cpu', 6: 'gpu', 7: 'cpu', 8: 'gpu', 9: 'cpu', 10: 'cpu', 11: 'cpu', 12: 'cpu', 13: 'cpu', 14: 'cpu', 15: 'cpu', 16: 'cpu', 17: 'cpu', 18: 'cpu', 19: 'cpu', 20: 'cpu', 21: 'cpu', 22: 'cpu', 23: 'gpu', 24: 'gpu'}
+03:40:41.425 [*] Kernels NÃO incluídos serão despachados por rede via routing_table.json em runtime.
+03:40:41.426  -> wit/world.wit gerado.
+03:40:41.427  -> wkg.toml gerado.
+03:40:41.428  -> src/lib.rs gerado.
+03:40:41.429 [*] Atualizando dependências WIT com wkg...
+03:40:41.430 [*] Compilando componente receiver com Cargo...
+03:40:41.430 [*] Artefato base localizado: /home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component/target/wasm32-wasip2/release/target_component.wasm
+03:40:41.431 [*] Compondo kernels via WAC...
+03:40:41.432  -> Plugando Kernel 1 (conv, gpu)...
+03:40:41.433  -> Plugando Kernel 2 (bn, gpu)...
+03:40:41.434  -> Plugando Kernel 3 (relu, cpu)...
+03:40:41.434  -> Plugando Kernel 4 (maxpool, gpu)...
+03:40:41.435  -> Plugando Kernel 5 (add, cpu)...
+03:40:41.436  -> Plugando Kernel 6 (gap, gpu)...
+03:40:41.436  -> Plugando Kernel 7 (flatten, cpu)...
+03:40:41.437  -> Plugando Kernel 8 (gemm, gpu)...
+03:40:41.438  -> Plugando Kernel 9 (dropout, cpu)...
+03:40:41.438  -> Plugando Kernel 10 (sigmoid, cpu)...
+03:40:41.439  -> Plugando Kernel 11 (mul, cpu)...
+03:40:41.440  -> Plugando Kernel 12 (silu, cpu)...
+03:40:41.440  -> Plugando Kernel 13 (split, cpu)...
+03:40:41.441  -> Plugando Kernel 14 (concat, cpu)...
+03:40:41.442  -> Plugando Kernel 15 (reshape, cpu)...
+03:40:41.442  -> Plugando Kernel 16 (transpose, cpu)...
+03:40:41.443  -> Plugando Kernel 17 (matmul, cpu)...
+03:40:41.444  -> Plugando Kernel 18 (resize, cpu)...
+03:40:41.444  -> Plugando Kernel 19 (slice, cpu)...
+03:40:41.445  -> Plugando Kernel 20 (sub, cpu)...
+03:40:41.446  -> Plugando Kernel 21 (div, cpu)...
+03:40:41.446  -> Plugando Kernel 22 (softmax, cpu)...
+03:40:41.447  -> Plugando Kernel 23 (convbn, gpu)...
+03:40:41.447  -> Plugando Kernel 24 (convbnrelu, gpu)...
+03:40:41.448  -> Plugando Kernel 3 (relugpu, gpu)...
+03:40:41.449  -> Plugando Kernel 5 (addgpu, gpu)...
+03:40:41.449  -> Plugando Kernel 100 (opsgpu, gpu)...
+03:40:41.450 
+03:40:41.450 [SUCESSO] Componente final gerado com sucesso: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:40:41.451 [BUILD] Grupo 0 compilado com sucesso.
+03:40:41.452 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+03:40:41.506 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:40:41.736 [HOST] Instanciando o componente...
+03:40:41.737 [HOST] Buscando exportação wasi:cli/run...
+03:40:41.738 [HOST] Executando run() no componente...
+03:40:41.739 Listening on 200.18.102.33:28080
+03:40:41.740 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+03:40:52.866 --- Coletando Telemetria ---
+03:40:52.867 Node ID: 1 | Memory Free: 83.27% | CPU Free: 98.66% | Functions: 24 | Health: 181.9273
+03:40:52.868 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:41:07.896 --- Coletando Telemetria ---
+03:41:07.898 Node ID: 1 | Memory Free: 83.31% | CPU Free: 99.80% | Functions: 24 | Health: 183.11234
+03:41:07.899 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:41:22.928 --- Coletando Telemetria ---
+03:41:22.930 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.87% | Functions: 24 | Health: 183.19809
+03:41:22.931 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:41:37.965 --- Coletando Telemetria ---
+03:41:37.966 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.82% | Functions: 24 | Health: 183.15366
+03:41:37.967 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:41:53.001 --- Coletando Telemetria ---
+03:41:53.003 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.86% | Functions: 24 | Health: 183.19086
+03:41:53.004 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:42:08.029 --- Coletando Telemetria ---
+03:42:08.030 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.85% | Functions: 24 | Health: 183.17184
+03:42:08.031 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:42:23.061 --- Coletando Telemetria ---
+03:42:23.062 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.87% | Functions: 24 | Health: 183.19928
+03:42:23.063 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:42:38.098 --- Coletando Telemetria ---
+03:42:38.099 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.87% | Functions: 24 | Health: 183.19635
+03:42:38.100 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:43:01.543     Finished `release` profile [optimized] target(s) in 0.01s
+03:43:01.543      Running `target/release/sys 1 200.18.102.33`
+03:43:01.544 [CONFIG] node_id=1 ip=200.18.102.33 gpu=ligada
+03:43:01.569 SYS iniciado (composição dinâmica por grupo). Aguardando atualizações na porta 9999...
+03:43:01.570 [GROUPS] Kernels novos em assignments: [18, 22, 13, 16, 21, 24, 17, 23, 6, 4, 3, 8, 14, 5, 9, 11, 19, 12, 1, 2, 10, 7, 15, 20] — build isolado.
+03:43:01.571 [BUILD] Grupo 0 — kernels [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24] (gpu: [1,2,4,6,8,10,11,12,17,23,24]) -> /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:43:01.586 warning: `wkg wit <command>` is deprecated
+03:43:01.587    help: use `wkg <command>` instead
+03:43:02.496    Compiling target_component v0.1.0 (/home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component)
+03:43:03.108 warning: fields `node_scores` and `assignments` are never read
+03:43:03.109    --> src/lib.rs:411:5
+03:43:03.110     |
+03:43:03.111 409 | struct RoutingTable {
+03:43:03.112     |        ------------ fields in this struct
+03:43:03.113 410 |     table: std::collections::HashMap<u8, String>,
+03:43:03.114 411 |     node_scores: std::collections::HashMap<u8, f32>,
+03:43:03.114     |     ^^^^^^^^^^^
+03:43:03.115 412 |     assignments: HashMap<u8, Vec<u8>>,
+03:43:03.116     |     ^^^^^^^^^^^
+03:43:03.117     |
+03:43:03.118     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+03:43:03.119 
+03:43:03.119 warning: fields `const_shape` and `mode` are never read
+03:43:03.120    --> src/lib.rs:617:5
+03:43:03.121     |
+03:43:03.122 575 | struct LayerParams {
+03:43:03.122     |        ----------- fields in this struct
+03:43:03.123 ...
+03:43:03.124 617 |     const_shape: Vec<u32>,
+03:43:03.124     |     ^^^^^^^^^^^
+03:43:03.125 ...
+03:43:03.126 637 |     mode: String,
+03:43:03.126     |     ^^^^
+03:43:03.127     |
+03:43:03.128     = note: `LayerParams` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+03:43:03.128 
+03:43:03.129 warning: field `model` is never read
+03:43:03.129    --> src/lib.rs:698:5
+03:43:03.130     |
+03:43:03.131 697 | struct ModelGraph {
+03:43:03.131     |        ---------- field in this struct
+03:43:03.132 698 |     model: String,
+03:43:03.133     |     ^^^^^
+03:43:03.133     |
+03:43:03.134     = note: `ModelGraph` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+03:43:03.134 
+03:43:04.084 warning: `target_component` (lib) generated 3 warnings
+03:43:04.085     Finished `release` profile [optimized] target(s) in 1.60s
+03:43:05.000 [*] Kernels incluídos neste nó: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+03:43:05.001 [*] Variantes: {1: 'gpu', 2: 'gpu', 3: 'cpu', 4: 'gpu', 5: 'cpu', 6: 'gpu', 7: 'cpu', 8: 'gpu', 9: 'cpu', 10: 'cpu', 11: 'cpu', 12: 'cpu', 13: 'cpu', 14: 'cpu', 15: 'cpu', 16: 'cpu', 17: 'cpu', 18: 'cpu', 19: 'cpu', 20: 'cpu', 21: 'cpu', 22: 'cpu', 23: 'gpu', 24: 'gpu'}
+03:43:05.002 [*] Kernels NÃO incluídos serão despachados por rede via routing_table.json em runtime.
+03:43:05.003  -> wit/world.wit gerado.
+03:43:05.003  -> wkg.toml gerado.
+03:43:05.004  -> src/lib.rs gerado.
+03:43:05.005 [*] Atualizando dependências WIT com wkg...
+03:43:05.006 [*] Compilando componente receiver com Cargo...
+03:43:05.007 [*] Artefato base localizado: /home/guimvmatos/Documents/wasmorchestrator/resnet/components/receiver/dynamic_builder_gpu/target_component/target/wasm32-wasip2/release/target_component.wasm
+03:43:05.008 [*] Compondo kernels via WAC...
+03:43:05.008  -> Plugando Kernel 1 (conv, gpu)...
+03:43:05.009  -> Plugando Kernel 2 (bn, gpu)...
+03:43:05.010  -> Plugando Kernel 3 (relu, cpu)...
+03:43:05.011  -> Plugando Kernel 4 (maxpool, gpu)...
+03:43:05.011  -> Plugando Kernel 5 (add, cpu)...
+03:43:05.012  -> Plugando Kernel 6 (gap, gpu)...
+03:43:05.013  -> Plugando Kernel 7 (flatten, cpu)...
+03:43:05.013  -> Plugando Kernel 8 (gemm, gpu)...
+03:43:05.014  -> Plugando Kernel 9 (dropout, cpu)...
+03:43:05.015  -> Plugando Kernel 10 (sigmoid, cpu)...
+03:43:05.016  -> Plugando Kernel 11 (mul, cpu)...
+03:43:05.016  -> Plugando Kernel 12 (silu, cpu)...
+03:43:05.017  -> Plugando Kernel 13 (split, cpu)...
+03:43:05.017  -> Plugando Kernel 14 (concat, cpu)...
+03:43:05.018  -> Plugando Kernel 15 (reshape, cpu)...
+03:43:05.019  -> Plugando Kernel 16 (transpose, cpu)...
+03:43:05.019  -> Plugando Kernel 17 (matmul, cpu)...
+03:43:05.020  -> Plugando Kernel 18 (resize, cpu)...
+03:43:05.021  -> Plugando Kernel 19 (slice, cpu)...
+03:43:05.021  -> Plugando Kernel 20 (sub, cpu)...
+03:43:05.022  -> Plugando Kernel 21 (div, cpu)...
+03:43:05.023  -> Plugando Kernel 22 (softmax, cpu)...
+03:43:05.023  -> Plugando Kernel 23 (convbn, gpu)...
+03:43:05.024  -> Plugando Kernel 24 (convbnrelu, gpu)...
+03:43:05.025  -> Plugando Kernel 3 (relugpu, gpu)...
+03:43:05.025  -> Plugando Kernel 5 (addgpu, gpu)...
+03:43:05.026  -> Plugando Kernel 100 (opsgpu, gpu)...
+03:43:05.026 
+03:43:05.027 [SUCESSO] Componente final gerado com sucesso: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:43:05.028 [BUILD] Grupo 0 compilado com sucesso.
+03:43:05.028 [HOST] Sem tela (DISPLAY/WAYLAND ausentes ou --headless): modo headless. WebGPU de computação continua disponível; janelas (wasi:surface) não.
+03:43:05.084 [HOST] Carregando componente WASM de: /home/guimvmatos/Documents/wasmorchestrator/resnet/sys_test/kernel_0_gpu.wasm
+03:43:05.316 [HOST] Instanciando o componente...
+03:43:05.317 [HOST] Buscando exportação wasi:cli/run...
+03:43:05.317 [HOST] Executando run() no componente...
+03:43:05.318 Listening on 200.18.102.33:28080
+03:43:05.318 [GROUPS] Grupo 0 no ar em 200.18.102.33:18080 (kernels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) [runtime na porta interna 28080]
+03:43:16.593 --- Coletando Telemetria ---
+03:43:16.594 Node ID: 1 | Memory Free: 83.24% | CPU Free: 98.65% | Functions: 24 | Health: 181.88931
+03:43:16.595 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:43:31.629 --- Coletando Telemetria ---
+03:43:31.630 Node ID: 1 | Memory Free: 83.32% | CPU Free: 99.86% | Functions: 24 | Health: 183.18353
+03:43:31.631 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:43:46.664 --- Coletando Telemetria ---
+03:43:46.665 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.85% | Functions: 24 | Health: 183.18213
+03:43:46.666 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:44:01.701 --- Coletando Telemetria ---
+03:44:01.702 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.89% | Functions: 24 | Health: 183.21516
+03:44:01.703 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:44:16.738 --- Coletando Telemetria ---
+03:44:16.739 Node ID: 1 | Memory Free: 83.32% | CPU Free: 99.88% | Functions: 24 | Health: 183.20007
+03:44:16.740 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:44:31.775 --- Coletando Telemetria ---
+03:44:31.776 Node ID: 1 | Memory Free: 83.33% | CPU Free: 99.89% | Functions: 24 | Health: 183.21646
+03:44:31.777 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:44:37.596 [GPU4C] device do grupo: vendor='4318' device='8112'
+03:44:46.808 --- Coletando Telemetria ---
+03:44:46.809 Node ID: 1 | Memory Free: 83.03% | CPU Free: 99.70% | Functions: 24 | Health: 182.73752
+03:44:46.810 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:44:48.540 Error handling client: Os { code: 14, kind: ConnectionRefused, message: "Connection refused" }
+03:45:01.844 --- Coletando Telemetria ---
+03:45:01.845 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.87% | Functions: 24 | Health: 182.91803
+03:45:01.846 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:45:16.881 --- Coletando Telemetria ---
+03:45:16.882 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.89% | Functions: 24 | Health: 182.9458
+03:45:16.883 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:45:31.912 --- Coletando Telemetria ---
+03:45:31.912 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.86% | Functions: 24 | Health: 182.9208
+03:45:31.913 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:45:46.948 --- Coletando Telemetria ---
+03:45:46.949 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.89% | Functions: 24 | Health: 182.9509
+03:45:46.950 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:46:01.982 --- Coletando Telemetria ---
+03:46:01.983 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.84% | Functions: 24 | Health: 182.9016
+03:46:01.984 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:46:17.019 --- Coletando Telemetria ---
+03:46:17.020 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.91% | Functions: 24 | Health: 182.97302
+03:46:17.021 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:46:26.688 [03:46:26] [CTL] modelo 6 sem corte (tinha: false)
+03:46:32.047 --- Coletando Telemetria ---
+03:46:32.048 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.73% | Functions: 24 | Health: 182.80252
+03:46:32.049 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:46:38.763 [03:46:38] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+03:46:47.082 --- Coletando Telemetria ---
+03:46:47.083 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.80% | Functions: 24 | Health: 182.8546
+03:46:47.084 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:46:50.893 [03:46:50] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+03:47:02.119 --- Coletando Telemetria ---
+03:47:02.121 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.87% | Functions: 24 | Health: 182.92767
+03:47:02.122 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:47:02.973 [03:47:02] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:47:15.053 [03:47:15] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+03:47:17.159 --- Coletando Telemetria ---
+03:47:17.160 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.89% | Functions: 24 | Health: 182.94376
+03:47:17.161 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:47:27.184 [03:47:27] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+03:47:32.196 --- Coletando Telemetria ---
+03:47:32.197 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.86% | Functions: 24 | Health: 182.91406
+03:47:32.198 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:47:39.262 [03:47:39] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:47:47.228 --- Coletando Telemetria ---
+03:47:47.230 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.89% | Functions: 24 | Health: 182.94287
+03:47:47.231 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:47:51.290 [03:47:51] [CTL] modelo 6 sem corte (tinha: true)
+03:48:02.260 --- Coletando Telemetria ---
+03:48:02.261 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.72% | Functions: 24 | Health: 182.78992
+03:48:02.262 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:48:03.414 [03:48:03] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+03:48:15.494 [03:48:15] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+03:48:17.298 --- Coletando Telemetria ---
+03:48:17.299 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.86% | Functions: 24 | Health: 182.92815
+03:48:17.300 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:48:27.574 [03:48:27] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:48:32.336 --- Coletando Telemetria ---
+03:48:32.337 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.87% | Functions: 24 | Health: 182.93564
+03:48:32.338 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:48:39.655 [03:48:39] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+03:48:47.372 --- Coletando Telemetria ---
+03:48:47.374 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.85% | Functions: 24 | Health: 182.912
+03:48:47.375 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:48:51.736 [03:48:51] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+03:49:02.413 --- Coletando Telemetria ---
+03:49:02.415 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.89% | Functions: 24 | Health: 182.95781
+03:49:02.416 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:49:03.819 [03:49:03] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:49:15.850 [03:49:15] [CTL] modelo 6 sem corte (tinha: true)
+03:49:17.454 --- Coletando Telemetria ---
+03:49:17.455 Node ID: 1 | Memory Free: 83.08% | CPU Free: 99.86% | Functions: 24 | Health: 182.93541
+03:49:17.456 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:49:32.482 --- Coletando Telemetria ---
+03:49:32.483 Node ID: 1 | Memory Free: 83.08% | CPU Free: 99.68% | Functions: 24 | Health: 182.76016
+03:49:32.484 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:49:47.512 --- Coletando Telemetria ---
+03:49:47.513 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.59% | Functions: 24 | Health: 182.65405
+03:49:47.514 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:50:02.543 --- Coletando Telemetria ---
+03:50:02.544 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.67% | Functions: 24 | Health: 182.74973
+03:50:02.545 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:50:17.572 --- Coletando Telemetria ---
+03:50:17.573 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.63% | Functions: 24 | Health: 182.69139
+03:50:17.574 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:50:32.608 --- Coletando Telemetria ---
+03:50:32.609 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.73% | Functions: 24 | Health: 182.79097
+03:50:32.610 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:50:47.647 --- Coletando Telemetria ---
+03:50:47.648 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.87% | Functions: 24 | Health: 182.93375
+03:50:47.649 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:51:02.688 --- Coletando Telemetria ---
+03:51:02.689 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.84% | Functions: 24 | Health: 182.89722
+03:51:02.690 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:51:17.728 --- Coletando Telemetria ---
+03:51:17.729 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.89% | Functions: 24 | Health: 182.94675
+03:51:17.730 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:51:32.766 --- Coletando Telemetria ---
+03:51:32.767 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.83% | Functions: 24 | Health: 182.88736
+03:51:32.768 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:51:47.807 --- Coletando Telemetria ---
+03:51:47.808 Node ID: 1 | Memory Free: 83.06% | CPU Free: 99.89% | Functions: 24 | Health: 182.95074
+03:51:47.809 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:52:02.848 --- Coletando Telemetria ---
+03:52:02.849 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.83% | Functions: 24 | Health: 182.90494
+03:52:02.850 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:52:17.889 --- Coletando Telemetria ---
+03:52:17.890 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.89% | Functions: 24 | Health: 182.96645
+03:52:17.891 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:52:32.927 --- Coletando Telemetria ---
+03:52:32.928 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.85% | Functions: 24 | Health: 182.91653
+03:52:32.929 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:52:47.964 --- Coletando Telemetria ---
+03:52:47.965 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.88% | Functions: 24 | Health: 182.95709
+03:52:47.966 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:53:03.001 --- Coletando Telemetria ---
+03:53:03.002 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.74% | Functions: 24 | Health: 182.81015
+03:53:03.003 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:53:04.455 [03:53:04] [CTL] modelo 6 sem corte (tinha: false)
+03:53:16.580 [03:53:16] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+03:53:18.034 --- Coletando Telemetria ---
+03:53:18.035 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.69% | Functions: 24 | Health: 182.75531
+03:53:18.036 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:53:28.661 [03:53:28] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+03:53:33.073 --- Coletando Telemetria ---
+03:53:33.075 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.89% | Functions: 24 | Health: 182.95999
+03:53:33.076 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:53:40.746 [03:53:40] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:53:48.115 --- Coletando Telemetria ---
+03:53:48.116 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.85% | Functions: 24 | Health: 182.91306
+03:53:48.117 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:53:52.879 [03:53:52] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+03:54:03.155 --- Coletando Telemetria ---
+03:54:03.157 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.89% | Functions: 24 | Health: 182.96024
+03:54:03.158 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:54:04.963 [03:54:04] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+03:54:17.095 [03:54:17] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:54:18.198 --- Coletando Telemetria ---
+03:54:18.199 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.85% | Functions: 24 | Health: 182.9202
+03:54:18.200 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:54:29.127 [03:54:29] [CTL] modelo 6 sem corte (tinha: true)
+03:54:33.238 --- Coletando Telemetria ---
+03:54:33.239 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.86% | Functions: 24 | Health: 182.93138
+03:54:33.240 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:54:41.255 [03:54:41] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+03:54:48.276 --- Coletando Telemetria ---
+03:54:48.277 Node ID: 1 | Memory Free: 83.07% | CPU Free: 99.74% | Functions: 24 | Health: 182.80875
+03:54:48.278 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:54:53.342 [03:54:53] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+03:55:03.320 --- Coletando Telemetria ---
+03:55:03.322 Node ID: 1 | Memory Free: 83.04% | CPU Free: 99.86% | Functions: 24 | Health: 182.89963
+03:55:03.323 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:55:05.428 [03:55:05] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:55:17.561 [03:55:17] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+03:55:18.364 --- Coletando Telemetria ---
+03:55:18.365 Node ID: 1 | Memory Free: 83.04% | CPU Free: 99.87% | Functions: 24 | Health: 182.9028
+03:55:18.366 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:55:29.698 [03:55:29] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+03:55:33.409 --- Coletando Telemetria ---
+03:55:33.411 Node ID: 1 | Memory Free: 83.04% | CPU Free: 99.89% | Functions: 24 | Health: 182.92648
+03:55:33.412 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:55:41.784 [03:55:41] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+03:55:48.451 --- Coletando Telemetria ---
+03:55:48.452 Node ID: 1 | Memory Free: 83.04% | CPU Free: 99.84% | Functions: 24 | Health: 182.87643
+03:55:48.453 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:55:53.865 [03:55:53] [CTL] modelo 6 sem corte (tinha: true)
+03:56:03.487 --- Coletando Telemetria ---
+03:56:03.488 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.77% | Functions: 24 | Health: 182.81412
+03:56:03.489 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:56:18.522 --- Coletando Telemetria ---
+03:56:18.523 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.67% | Functions: 24 | Health: 182.72136
+03:56:18.524 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:56:33.556 --- Coletando Telemetria ---
+03:56:33.558 Node ID: 1 | Memory Free: 83.04% | CPU Free: 99.66% | Functions: 24 | Health: 182.70139
+03:56:33.559 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:56:48.588 --- Coletando Telemetria ---
+03:56:48.589 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.67% | Functions: 24 | Health: 182.71695
+03:56:48.590 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:57:03.621 --- Coletando Telemetria ---
+03:57:03.622 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.65% | Functions: 24 | Health: 182.70174
+03:57:03.623 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:57:18.663 --- Coletando Telemetria ---
+03:57:18.664 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.89% | Functions: 24 | Health: 182.93536
+03:57:18.665 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:57:33.702 --- Coletando Telemetria ---
+03:57:33.703 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.87% | Functions: 24 | Health: 182.92068
+03:57:33.704 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:57:48.745 --- Coletando Telemetria ---
+03:57:48.746 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.88% | Functions: 24 | Health: 182.93391
+03:57:48.747 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:58:03.788 --- Coletando Telemetria ---
+03:58:03.789 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.88% | Functions: 24 | Health: 182.93158
+03:58:03.790 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:58:18.833 --- Coletando Telemetria ---
+03:58:18.834 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.89% | Functions: 24 | Health: 182.93799
+03:58:18.835 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:58:33.878 --- Coletando Telemetria ---
+03:58:33.879 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.88% | Functions: 24 | Health: 182.92368
+03:58:33.880 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:58:48.923 --- Coletando Telemetria ---
+03:58:48.925 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.89% | Functions: 24 | Health: 182.93799
+03:58:48.926 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:59:03.969 --- Coletando Telemetria ---
+03:59:03.970 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.90% | Functions: 24 | Health: 182.94339
+03:59:03.971 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:59:19.015 --- Coletando Telemetria ---
+03:59:19.016 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.90% | Functions: 24 | Health: 182.94748
+03:59:19.017 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:59:34.060 --- Coletando Telemetria ---
+03:59:34.061 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.84% | Functions: 24 | Health: 182.89136
+03:59:34.062 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+03:59:49.102 --- Coletando Telemetria ---
+03:59:49.103 Node ID: 1 | Memory Free: 83.05% | CPU Free: 99.88% | Functions: 24 | Health: 182.92685
+03:59:49.104 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:00:04.147 --- Coletando Telemetria ---
+04:00:04.148 Node ID: 1 | Memory Free: 83.01% | CPU Free: 99.86% | Functions: 24 | Health: 182.86523
+04:00:04.149 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:00:19.190 --- Coletando Telemetria ---
+04:00:19.191 Node ID: 1 | Memory Free: 83.01% | CPU Free: 99.88% | Functions: 24 | Health: 182.88998
+04:00:19.192 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:00:34.228 --- Coletando Telemetria ---
+04:00:34.229 Node ID: 1 | Memory Free: 83.01% | CPU Free: 99.89% | Functions: 24 | Health: 182.90453
+04:00:34.230 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:00:49.271 --- Coletando Telemetria ---
+04:00:49.272 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.80% | Functions: 24 | Health: 182.78871
+04:00:49.273 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:00:51.778 [04:00:51] [CTL] modelo 6 sem corte (tinha: false)
+04:01:03.907 [04:01:03] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+04:01:04.308 --- Coletando Telemetria ---
+04:01:04.309 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.67% | Functions: 24 | Health: 182.66917
+04:01:04.310 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:01:15.991 [04:01:15] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+04:01:19.349 --- Coletando Telemetria ---
+04:01:19.351 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.89% | Functions: 24 | Health: 182.88081
+04:01:19.352 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:01:28.077 [04:01:28] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:01:34.395 --- Coletando Telemetria ---
+04:01:34.396 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.88% | Functions: 24 | Health: 182.872
+04:01:34.397 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:01:40.163 [04:01:40] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+04:01:49.440 --- Coletando Telemetria ---
+04:01:49.442 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.85% | Functions: 24 | Health: 182.84485
+04:01:49.443 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:01:52.250 [04:01:52] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+04:02:04.385 [04:02:04] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:02:04.485 --- Coletando Telemetria ---
+04:02:04.486 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.88% | Functions: 24 | Health: 182.8693
+04:02:04.487 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:02:16.421 [04:02:16] [CTL] modelo 6 sem corte (tinha: true)
+04:02:19.530 --- Coletando Telemetria ---
+04:02:19.531 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.86% | Functions: 24 | Health: 182.85359
+04:02:19.532 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:02:28.504 [04:02:28] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+04:02:34.571 --- Coletando Telemetria ---
+04:02:34.573 Node ID: 1 | Memory Free: 83.00% | CPU Free: 99.73% | Functions: 24 | Health: 182.72565
+04:02:34.574 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:02:40.589 [04:02:40] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+04:02:49.612 --- Coletando Telemetria ---
+04:02:49.614 Node ID: 1 | Memory Free: 83.00% | CPU Free: 99.88% | Functions: 24 | Health: 182.88123
+04:02:49.615 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:02:52.673 [04:02:52] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:03:04.653 --- Coletando Telemetria ---
+04:03:04.654 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.85% | Functions: 24 | Health: 182.84694
+04:03:04.655 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:03:04.754 [04:03:04] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+04:03:16.837 [04:03:16] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+04:03:19.695 --- Coletando Telemetria ---
+04:03:19.696 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.90% | Functions: 24 | Health: 182.88669
+04:03:19.697 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:03:28.922 [04:03:28] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:03:34.738 --- Coletando Telemetria ---
+04:03:34.739 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.86% | Functions: 24 | Health: 182.84666
+04:03:34.741 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:03:40.958 [04:03:40] [CTL] modelo 6 sem corte (tinha: true)
+04:03:49.776 --- Coletando Telemetria ---
+04:03:49.778 Node ID: 1 | Memory Free: 83.00% | CPU Free: 99.77% | Functions: 24 | Health: 182.77454
+04:03:49.779 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:04:04.810 --- Coletando Telemetria ---
+04:04:04.811 Node ID: 1 | Memory Free: 83.01% | CPU Free: 99.66% | Functions: 24 | Health: 182.66582
+04:04:04.813 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:04:19.842 --- Coletando Telemetria ---
+04:04:19.843 Node ID: 1 | Memory Free: 83.00% | CPU Free: 99.69% | Functions: 24 | Health: 182.69322
+04:04:19.845 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:04:34.877 --- Coletando Telemetria ---
+04:04:34.878 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.65% | Functions: 24 | Health: 182.64227
+04:04:34.879 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:04:49.913 --- Coletando Telemetria ---
+04:04:49.914 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.69% | Functions: 24 | Health: 182.68628
+04:04:49.915 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:05:04.956 --- Coletando Telemetria ---
+04:05:04.957 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.89% | Functions: 24 | Health: 182.88638
+04:05:04.958 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:05:19.998 --- Coletando Telemetria ---
+04:05:19.999 Node ID: 1 | Memory Free: 82.99% | CPU Free: 99.85% | Functions: 24 | Health: 182.83578
+04:05:20.000 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:05:27.619 [04:05:27] [CTL] modelo 6 sem corte (tinha: false)
+04:05:35.036 --- Coletando Telemetria ---
+04:05:35.037 Node ID: 1 | Memory Free: 82.98% | CPU Free: 99.76% | Functions: 24 | Health: 182.74106
+04:05:35.038 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:05:39.698 [04:05:39] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+04:05:50.078 --- Coletando Telemetria ---
+04:05:50.079 Node ID: 1 | Memory Free: 82.98% | CPU Free: 99.79% | Functions: 24 | Health: 182.76962
+04:05:50.080 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:05:51.784 [04:05:51] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+04:06:03.920 [04:06:03] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:06:05.123 --- Coletando Telemetria ---
+04:06:05.124 Node ID: 1 | Memory Free: 82.97% | CPU Free: 99.90% | Functions: 24 | Health: 182.87076
+04:06:05.125 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:06:16.005 [04:06:16] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+04:06:20.168 --- Coletando Telemetria ---
+04:06:20.169 Node ID: 1 | Memory Free: 82.97% | CPU Free: 99.86% | Functions: 24 | Health: 182.83304
+04:06:20.170 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:06:28.293 [04:06:28] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+04:06:35.214 --- Coletando Telemetria ---
+04:06:35.215 Node ID: 1 | Memory Free: 82.97% | CPU Free: 99.89% | Functions: 24 | Health: 182.85713
+04:06:35.216 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:06:40.381 [04:06:40] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:06:50.258 --- Coletando Telemetria ---
+04:06:50.259 Node ID: 1 | Memory Free: 82.97% | CPU Free: 99.85% | Functions: 24 | Health: 182.82428
+04:06:50.260 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:06:52.416 [04:06:52] [CTL] modelo 6 sem corte (tinha: true)
+04:07:04.695 [04:07:04] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..40 -> 200.18.102.27:18080
+04:07:05.297 --- Coletando Telemetria ---
+04:07:05.298 Node ID: 1 | Memory Free: 82.98% | CPU Free: 99.74% | Functions: 24 | Health: 182.72327
+04:07:05.299 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:07:16.781 [04:07:16] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.33:18080 | 20..40 -> 200.18.102.27:18080
+04:07:20.341 --- Coletando Telemetria ---
+04:07:20.342 Node ID: 1 | Memory Free: 82.97% | CPU Free: 99.85% | Functions: 24 | Health: 182.82147
+04:07:20.343 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:07:28.867 [04:07:28] [CTL] corte do modelo 6 gravado: 1..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:07:35.387 --- Coletando Telemetria ---
+04:07:35.388 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.85% | Functions: 24 | Health: 182.80144
+04:07:35.389 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:07:41.005 [04:07:41] [CTL] corte do modelo 6 gravado: 1..19 -> 200.18.102.27:18080 | 20..40 -> 200.18.102.33:18080
+04:07:50.433 --- Coletando Telemetria ---
+04:07:50.434 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.88% | Functions: 24 | Health: 182.83002
+04:07:50.435 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:07:53.292 [04:07:53] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.33:18080 | 11..28 -> 200.18.102.27:18080 | 29..40 -> 200.18.102.33:18080
+04:08:05.375 [04:08:05] [CTL] corte do modelo 6 gravado: 1..10 -> 200.18.102.27:18080 | 11..28 -> 200.18.102.33:18080 | 29..40 -> 200.18.102.27:18080
+04:08:05.475 --- Coletando Telemetria ---
+04:08:05.476 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.86% | Functions: 24 | Health: 182.80952
+04:08:05.477 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:08:17.406 [04:08:17] [CTL] modelo 6 sem corte (tinha: true)
+04:08:20.515 --- Coletando Telemetria ---
+04:08:20.517 Node ID: 1 | Memory Free: 82.96% | CPU Free: 99.88% | Functions: 24 | Health: 182.84317
+04:08:20.518 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:08:35.551 --- Coletando Telemetria ---
+04:08:35.552 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.67% | Functions: 24 | Health: 182.6128
+04:08:35.553 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:08:50.590 --- Coletando Telemetria ---
+04:08:50.591 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.66% | Functions: 24 | Health: 182.61734
+04:08:50.592 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:09:05.626 --- Coletando Telemetria ---
+04:09:05.627 Node ID: 1 | Memory Free: 82.94% | CPU Free: 99.65% | Functions: 24 | Health: 182.59552
+04:09:05.628 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:09:20.661 --- Coletando Telemetria ---
+04:09:20.662 Node ID: 1 | Memory Free: 82.96% | CPU Free: 99.69% | Functions: 24 | Health: 182.65315
+04:09:20.663 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:09:35.702 --- Coletando Telemetria ---
+04:09:35.703 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.73% | Functions: 24 | Health: 182.67908
+04:09:35.703 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:09:50.746 --- Coletando Telemetria ---
+04:09:50.748 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.87% | Functions: 24 | Health: 182.82584
+04:09:50.749 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:10:05.790 --- Coletando Telemetria ---
+04:10:05.792 Node ID: 1 | Memory Free: 82.96% | CPU Free: 99.85% | Functions: 24 | Health: 182.80795
+04:10:05.793 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:10:20.833 --- Coletando Telemetria ---
+04:10:20.834 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.88% | Functions: 24 | Health: 182.83353
+04:10:20.835 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:10:35.877 --- Coletando Telemetria ---
+04:10:35.878 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.89% | Functions: 24 | Health: 182.84119
+04:10:35.879 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:10:50.920 --- Coletando Telemetria ---
+04:10:50.921 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.85% | Functions: 24 | Health: 182.79947
+04:10:50.922 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).
+04:11:05.964 --- Coletando Telemetria ---
+04:11:05.965 Node ID: 1 | Memory Free: 82.95% | CPU Free: 99.90% | Functions: 24 | Health: 182.84964
+04:11:05.966 [TELEMETRIA] Orquestrador em 0.0.0.0:9998 não respondeu (Offline).

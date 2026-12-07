@@ -1,0 +1,26 @@
+\begin{table}[t]
+\caption{Requests per model and device with locally composed groups (Site~2).
+Entries give one cold request plus the measured requests; warm-up requests are
+discarded. The full output tensor of one response per model and device is
+compared with ONNX Runtime. $^\dagger$Output not checked.}
+\label{tab:local-runs}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lrrrr}
+\toprule
+Model & L40S & Xeon 6526Y & EPYC 7313 & BF3 (Arm) \\
+\midrule
+ResNet-18   & 1+200 & --              & --     & --          \\
+ResNet-34   & 1+200 & --              & --     & --          \\
+ResNet-50   & 1+200 & --              & --     & --          \\
+VGG16-BN    & 1+100 & --              & --     & --          \\
+YOLO26n     & 1+50  & 10$^\dagger$    & 1+10   & 3$^\dagger$ \\
+R18F        & 1+200 & 1+30            & 1+30   & 1+10        \\
+R34F        & 1+200 & --              & 1+5    & 1+5         \\
+R50F        & 1+200 & --              & 1+5    & 1+5         \\
+VGGF        & 1+100 & --              & 1+3    & 1+3         \\
+\midrule
+Total       & 9+1{,}450 & 1+40        & 5+53   & 4+26        \\
+\bottomrule
+\end{tabular}
+\end{table}

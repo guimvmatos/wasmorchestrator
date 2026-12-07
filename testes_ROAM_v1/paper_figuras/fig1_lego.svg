@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1012" height="430" viewBox="0 0 1012 430">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect width="1012" height="430" fill="white"/>
+<text x="156.0" y="14.0" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">(a) Models</text>
+<text x="595.0" y="14.0" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">(b) Operators on the shelf</text>
+<text x="873.0" y="14.0" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">(c) Execution groups</text>
+<text x="8.0" y="69.0" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#111111" text-anchor="start" dominant-baseline="central" xml:space="preserve">Model A</text>
+<rect x="4" y="84" width="66" height="50" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="37.0" y="99.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="37.0" y="120.5" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">3×3, 64</text>
+<rect x="80" y="84" width="66" height="50" rx="2" fill="#F39A3D" stroke="#7A4310" stroke-width="1.2"/>
+<text x="113.0" y="109.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">ReLU</text>
+<path d="M71,109 L79,109" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<rect x="156" y="84" width="66" height="50" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="189.0" y="99.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="189.0" y="120.5" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">1×1, 128</text>
+<path d="M147,109 L155,109" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<rect x="232" y="84" width="66" height="50" rx="2" fill="#AE5CC0" stroke="#55225F" stroke-width="1.2"/>
+<text x="265.0" y="109.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">GAP</text>
+<path d="M223,109 L231,109" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<text x="8.0" y="259.0" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#111111" text-anchor="start" dominant-baseline="central" xml:space="preserve">Model B</text>
+<rect x="4" y="274" width="54" height="50" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="31.0" y="289.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="31.0" y="310.5" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">7×7/2, 32</text>
+<rect x="67" y="274" width="54" height="50" rx="2" fill="#F39A3D" stroke="#7A4310" stroke-width="1.2"/>
+<text x="94.0" y="299.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">ReLU</text>
+<path d="M59,299 L66,299" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<rect x="130" y="274" width="54" height="50" rx="2" fill="#62B356" stroke="#2C5E25" stroke-width="1.2"/>
+<text x="157.0" y="289.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Pool</text>
+<text x="157.0" y="310.5" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">3×3/2</text>
+<path d="M122,299 L129,299" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<rect x="193" y="274" width="54" height="50" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="220.0" y="289.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="220.0" y="310.5" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">3×3, 256</text>
+<path d="M185,299 L192,299" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<rect x="256" y="274" width="54" height="50" rx="2" fill="#AE5CC0" stroke="#55225F" stroke-width="1.2"/>
+<text x="283.0" y="299.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">GAP</text>
+<path d="M248,299 L255,299" fill="none" stroke="#111111" stroke-width="1.1" marker-end="url(#ah)"/>
+<text x="8.0" y="151.0" font-family="Helvetica, Arial, sans-serif" font-size="11" font-style="italic" fill="#777777" text-anchor="start" dominant-baseline="central" xml:space="preserve">same operation, different parameters and weights</text>
+<text x="8.0" y="341.0" font-family="Helvetica, Arial, sans-serif" font-size="11" font-style="italic" fill="#777777" text-anchor="start" dominant-baseline="central" xml:space="preserve">steps 1 and 4: Conv with different shapes</text>
+<rect x="318" y="44" width="146" height="330" rx="0" fill="#F2F2F2" stroke="#777777" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="391.0" y="55.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Model descriptions</text>
+<text x="391.0" y="69.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#777777" text-anchor="middle" dominant-baseline="central" xml:space="preserve">(DFG + weights)</text>
+<path d="M326,84 H444 L456,96 V180 H326 Z" fill="#E4E4E4" stroke="#333" stroke-width="1.1"/>
+<path d="M444,84 V96 H456" fill="#C8C8C8" stroke="#333" stroke-width="1.1"/>
+<text x="332" y="98" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">1 Conv k3 c64</text>
+<text x="332" y="112" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">   W: A1.bin</text>
+<text x="332" y="126" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">2 ReLU</text>
+<text x="332" y="140" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">3 Conv k1 c128</text>
+<text x="332" y="154" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">   W: A3.bin</text>
+<text x="332" y="168" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">4 GAP</text>
+<path d="M326,254 H444 L456,266 V362 H326 Z" fill="#E4E4E4" stroke="#333" stroke-width="1.1"/>
+<path d="M444,254 V266 H456" fill="#C8C8C8" stroke="#333" stroke-width="1.1"/>
+<text x="332" y="268" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">1 Conv k7 s2 c32</text>
+<text x="332" y="282" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">   W: B1.bin</text>
+<text x="332" y="296" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">2 ReLU</text>
+<text x="332" y="310" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">3 Pool k3 s2</text>
+<text x="332" y="324" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">4 Conv k3 c256</text>
+<text x="332" y="338" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">   W: B4.bin</text>
+<text x="332" y="352" font-family="Courier New, monospace" font-size="11" font-weight="bold" fill="#111111" xml:space="preserve">5 GAP</text>
+<rect x="488.5" y="190" width="12" height="7" rx="1.5" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.0"/>
+<rect x="513.5" y="190" width="12" height="7" rx="1.5" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.0"/>
+<rect x="482" y="196" width="50" height="56" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="507.0" y="213.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="507.0" y="236.6" font-family="Courier New, monospace" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">k,s,c,W</text>
+<rect x="542.5" y="190" width="12" height="7" rx="1.5" fill="#F39A3D" stroke="#7A4310" stroke-width="1.0"/>
+<rect x="567.5" y="190" width="12" height="7" rx="1.5" fill="#F39A3D" stroke="#7A4310" stroke-width="1.0"/>
+<rect x="536" y="196" width="50" height="56" rx="2" fill="#F39A3D" stroke="#7A4310" stroke-width="1.2"/>
+<text x="561.0" y="213.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">ReLU</text>
+<text x="561.0" y="236.6" font-family="Courier New, monospace" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">x</text>
+<rect x="596.5" y="190" width="12" height="7" rx="1.5" fill="#62B356" stroke="#2C5E25" stroke-width="1.0"/>
+<rect x="621.5" y="190" width="12" height="7" rx="1.5" fill="#62B356" stroke="#2C5E25" stroke-width="1.0"/>
+<rect x="590" y="196" width="50" height="56" rx="2" fill="#62B356" stroke="#2C5E25" stroke-width="1.2"/>
+<text x="615.0" y="213.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Pool</text>
+<text x="615.0" y="236.6" font-family="Courier New, monospace" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">k,s</text>
+<rect x="650.5" y="190" width="12" height="7" rx="1.5" fill="#AE5CC0" stroke="#55225F" stroke-width="1.0"/>
+<rect x="675.5" y="190" width="12" height="7" rx="1.5" fill="#AE5CC0" stroke="#55225F" stroke-width="1.0"/>
+<rect x="644" y="196" width="50" height="56" rx="2" fill="#AE5CC0" stroke="#55225F" stroke-width="1.2"/>
+<text x="669.0" y="213.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">GAP</text>
+<text x="669.0" y="236.6" font-family="Courier New, monospace" font-size="11" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">x</text>
+<rect x="472" y="252" width="232" height="9" rx="1" fill="#C8C8C8" stroke="#555555" stroke-width="1.1"/>
+<rect x="486" y="261" width="8" height="18" rx="0" fill="#C8C8C8" stroke="#555555" stroke-width="1.1"/>
+<rect x="682" y="261" width="8" height="18" rx="0" fill="#C8C8C8" stroke="#555555" stroke-width="1.1"/>
+<text x="585.0" y="291.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">generic implementations, compiled once</text>
+<text x="585.0" y="308.0" font-family="Helvetica, Arial, sans-serif" font-size="11" font-style="italic" fill="#777777" text-anchor="middle" dominant-baseline="central" xml:space="preserve">parameters come from the DFG at run time</text>
+<path d="M464,158 L587,158 L587,186" fill="none" stroke="#777777" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#ah)"/>
+<text x="586.0" y="147.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">required operation types</text>
+<rect x="748" y="42" width="250" height="136" rx="0" fill="#F2F2F2" stroke="#777777" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="873.0" y="56.0" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Group 1 — supports Model A</text>
+<rect x="768.0" y="82" width="12" height="7" rx="1.5" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.0"/>
+<rect x="796.0" y="82" width="12" height="7" rx="1.5" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.0"/>
+<rect x="760" y="88" width="56" height="50" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="788.0" y="103.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="788.0" y="124.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">steps 1, 3</text>
+<rect x="824.0" y="82" width="12" height="7" rx="1.5" fill="#F39A3D" stroke="#7A4310" stroke-width="1.0"/>
+<rect x="852.0" y="82" width="12" height="7" rx="1.5" fill="#F39A3D" stroke="#7A4310" stroke-width="1.0"/>
+<rect x="816" y="88" width="56" height="50" rx="2" fill="#F39A3D" stroke="#7A4310" stroke-width="1.2"/>
+<text x="844.0" y="103.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">ReLU</text>
+<text x="844.0" y="124.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">step 2</text>
+<rect x="880.0" y="82" width="12" height="7" rx="1.5" fill="#AE5CC0" stroke="#55225F" stroke-width="1.0"/>
+<rect x="908.0" y="82" width="12" height="7" rx="1.5" fill="#AE5CC0" stroke="#55225F" stroke-width="1.0"/>
+<rect x="872" y="88" width="56" height="50" rx="2" fill="#AE5CC0" stroke="#55225F" stroke-width="1.2"/>
+<text x="900.0" y="103.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">GAP</text>
+<text x="900.0" y="124.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">step 4</text>
+<rect x="933.9166666666666" y="133" width="10" height="6" rx="1.5" fill="#D9D9D9" stroke="#555555" stroke-width="1.0"/>
+<rect x="952.75" y="133" width="10" height="6" rx="1.5" fill="#D9D9D9" stroke="#555555" stroke-width="1.0"/>
+<rect x="971.5833333333334" y="133" width="10" height="6" rx="1.5" fill="#D9D9D9" stroke="#555555" stroke-width="1.0"/>
+<rect x="760" y="138" width="226" height="26" rx="2" fill="#D9D9D9" stroke="#555555" stroke-width="1.2"/>
+<text x="873.0" y="151.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Receiver (base): follows the DFG</text>
+<rect x="748" y="236" width="250" height="136" rx="0" fill="#F2F2F2" stroke="#777777" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="873.0" y="250.0" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Group 2 — supports Model B</text>
+<rect x="768.0" y="276" width="12" height="7" rx="1.5" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.0"/>
+<rect x="796.0" y="276" width="12" height="7" rx="1.5" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.0"/>
+<rect x="760" y="282" width="56" height="50" rx="2" fill="#5B8FD1" stroke="#1F3F66" stroke-width="1.2"/>
+<text x="788.0" y="297.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Conv</text>
+<text x="788.0" y="318.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">steps 1, 4</text>
+<rect x="824.0" y="276" width="12" height="7" rx="1.5" fill="#F39A3D" stroke="#7A4310" stroke-width="1.0"/>
+<rect x="852.0" y="276" width="12" height="7" rx="1.5" fill="#F39A3D" stroke="#7A4310" stroke-width="1.0"/>
+<rect x="816" y="282" width="56" height="50" rx="2" fill="#F39A3D" stroke="#7A4310" stroke-width="1.2"/>
+<text x="844.0" y="297.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">ReLU</text>
+<text x="844.0" y="318.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">step 2</text>
+<rect x="880.0" y="276" width="12" height="7" rx="1.5" fill="#62B356" stroke="#2C5E25" stroke-width="1.0"/>
+<rect x="908.0" y="276" width="12" height="7" rx="1.5" fill="#62B356" stroke="#2C5E25" stroke-width="1.0"/>
+<rect x="872" y="282" width="56" height="50" rx="2" fill="#62B356" stroke="#2C5E25" stroke-width="1.2"/>
+<text x="900.0" y="297.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Pool</text>
+<text x="900.0" y="318.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">step 3</text>
+<rect x="936.0" y="276" width="12" height="7" rx="1.5" fill="#AE5CC0" stroke="#55225F" stroke-width="1.0"/>
+<rect x="964.0" y="276" width="12" height="7" rx="1.5" fill="#AE5CC0" stroke="#55225F" stroke-width="1.0"/>
+<rect x="928" y="282" width="56" height="50" rx="2" fill="#AE5CC0" stroke="#55225F" stroke-width="1.2"/>
+<text x="956.0" y="297.5" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">GAP</text>
+<text x="956.0" y="318.2" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">step 5</text>
+<rect x="760" y="332" width="226" height="26" rx="2" fill="#D9D9D9" stroke="#555555" stroke-width="1.2"/>
+<text x="873.0" y="345.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">Receiver (base): follows the DFG</text>
+<path d="M706,208 L746,112" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M706,236 L746,304" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="668.0" y="177.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">select &amp; snap</text>
+<path d="M456,100 L476,100 L476,36 L1006,36 L1006,151 L986,151" fill="none" stroke="#777777" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#ah)"/>
+<path d="M456,340 L476,340 L476,404 L1006,404 L1006,345 L986,345" fill="none" stroke="#777777" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#ah)"/>
+<text x="605.0" y="415.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">parameters and weights for each step</text>
+<text x="605.0" y="47.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111111" text-anchor="middle" dominant-baseline="central" xml:space="preserve">parameters and weights for each step</text>
+</svg>

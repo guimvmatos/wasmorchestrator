@@ -1,1 +1,33 @@
-resnet/components/client/client_logs.jsonl
+# --- 07/12: organiza_e_limpa_0712.sh ---
+.vscode/
+target/
+**/target/
+__pycache__/
+*.pyc
+# saídas de execução (os resultados que valem ficam em testes_ROAM_v1/)
+output_received.bin
+client_logs.jsonl
+receiver_logs_*.jsonl
+sys_hardware_metrics.jsonl
+handler_trace.csv
+cut_ctl_log.csv
+roam_ctl_log.csv
+roam_ctl_versions.jsonl
+routing_table.json*
+resnet/sys_test/conc_*/
+resnet/sys_test/*.wasm
+resnet/components/client/*.csv
+resnet/components/client/*.log
+# backups e pacotes
+*_bkp_*
+*.bkp_*
+*.bak
+*.tgz
+*.tar.gz
+# pesos (gerados pelo test_onnx/onnx_to_dfg.py)
+resnet/bin_weights/
+# arquivo de resultados antigos e logs brutos grandes: ficam no disco, fora do git
+testes_ROAM_v1/_arquivo_pre_v1/**
+!testes_ROAM_v1/_arquivo_pre_v1/README.md
+testes_ROAM_v1/**/*.jsonl.gz
+organiza_e_limpa_0712.log

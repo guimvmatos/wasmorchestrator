@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\caption{GPU-contention results over two independent runs per configuration. Latency statistics pool the requests of both runs inside the measurement window; throughput statistics pool the 250~ms samples. Means are the average of the two run means; SDs and percentiles pool the samples of both runs. The priority application alone reaches 211.5~GFLOP/s.}
+\label{tab:tmig-stats}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & & \multicolumn{5}{c}{Inference latency (ms)} & \multicolumn{2}{c}{Priority app (GFLOP/s)} \\
+\cmidrule(lr){3-7}\cmidrule(l){8-9}
+ID & $n$ & Mean $\pm$ SD & Run means & Median & p95 & p99 & Mean $\pm$ SD & Run means \\
+\midrule
+A & 1{,}192 & 97.7 $\pm$ 4.4 & 98.0 / 97.4 & 97.4 & 105.7 & 109.1 & 100.0 $\pm$ 3.3 & 99.6 / 100.4 \\
+B & 3{,}173 & 36.5 $\pm$ 5.5 & 36.6 / 36.3 & 36.2 & 39.9 & 43.4 & 191.7 $\pm$ 5.1 & 191.2 / 192.2 \\
+C & 420 & 278.0 $\pm$ 0.6 & 278.2 / 277.9 & 278.0 & 279.1 & 279.7 & 200.9 $\pm$ 7.4 & 204.5 / 197.3 \\
+D & 81 & 1{,}446.5 $\pm$ 33.6 & 1{,}438.5 / 1{,}454.6 & 1{,}449.9 & 1{,}485.1 & 1{,}504.7 & 191.9 $\pm$ 5.6 & 191.3 / 192.5 \\
+E & 1{,}896 & 61.6 $\pm$ 3.7 & 61.7 / 61.4 & 61.0 & 68.8 & 72.8 & 149.3 $\pm$ 5.8 & 149.7 / 149.0 \\
+F & 2{,}138 & 54.5 $\pm$ 5.0 & 54.6 / 54.4 & 54.3 & 57.9 & 62.0 & 142.7 $\pm$ 6.3 & 143.2 / 142.2 \\
+G & 1{,}543 & 75.8 $\pm$ 4.1 & 75.5 / 76.0 & 76.0 & 82.0 & 86.3 & 126.5 $\pm$ 5.6 & 126.9 / 126.2 \\
+H & 1{,}529 & 76.3 $\pm$ 6.5 & 76.4 / 76.1 & 76.7 & 81.6 & 84.1 & 124.2 $\pm$ 6.6 & 124.9 / 123.5 \\
+I & 1{,}204 & 97.1 $\pm$ 5.1 & 97.8 / 96.4 & 95.9 & 104.8 & 108.7 & 117.9 $\pm$ 4.5 & 117.3 / 118.5 \\
+J & 1{,}269 & 92.2 $\pm$ 7.2 & 91.5 / 92.9 & 93.2 & 98.8 & 101.9 & 111.5 $\pm$ 6.1 & 113.1 / 110.0 \\
+K & 595 & 196.6 $\pm$ 3.1 & 196.0 / 197.2 & 197.9 & 200.5 & 201.5 & 169.3 $\pm$ 9.2 & 170.9 / 167.8 \\
+L & 141 & 830.4 $\pm$ 23.2 & 819.9 / 841.0 & 822.1 & 889.3 & 897.7 & 187.5 $\pm$ 11.9 & 188.3 / 186.8 \\
+\bottomrule
+\end{tabular}
+\end{table}

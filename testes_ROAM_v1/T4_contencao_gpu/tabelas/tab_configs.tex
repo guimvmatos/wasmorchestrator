@@ -1,0 +1,28 @@
+\begin{table}[ht]
+\centering
+\caption{GPU-contention placements. Steps not moved remain on the T1000.
+Requests are totals over two runs per configuration.}
+\label{tab:contention-configs}
+\small
+\begin{tabular}{@{}lllr@{}}
+\toprule
+ID & Steps moved & Destination & Requests \\
+\midrule
+A & None   & --         & 4{,}000 \\
+B & 1--40  & RTX~4050   & 6{,}000 \\
+C & 1--40  & Intel iGPU & 3{,}200 \\
+D & 1--40  & Local CPU  & 2{,}800 \\
+\midrule
+E & 11--40 & RTX~4050   & 4{,}800 \\
+F & 1--28  & RTX~4050   & 4{,}800 \\
+G & 20--40 & RTX~4050   & 4{,}800 \\
+H & 1--19  & RTX~4050   & 4{,}800 \\
+I & 1--10  & RTX~4050   & 4{,}800 \\
+J & 29--40 & RTX~4050   & 4{,}800 \\
+K & 20--40 & Intel iGPU & 3{,}600 \\
+L & 1--19  & Local CPU  & 2{,}900 \\
+\midrule
+\multicolumn{3}{@{}l}{Total (24 runs)} & 51{,}300 \\
+\bottomrule
+\end{tabular}
+\end{table}

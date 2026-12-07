@@ -1,0 +1,24 @@
+\begin{table}[ht]
+\centering
+\caption{Live split-execution scenarios. Scenarios (a), (b), and (d) are
+configurations of one YOLO26n run; its updates and requests are listed once.}
+\label{tab:live-runs}
+\small
+\begin{tabular}{@{}lllllrr@{}}
+\toprule
+ID & Model & Cut after & Devices & Updates & Requests \\
+\midrule
+(a) & YOLO26n & 17     & L40S \(\to\) BF3                 & 8          & 732 \\
+(b) & YOLO26n & 17     & L40S \(\to\) EPYC                & \multicolumn{2}{r}{(with a)} \\
+(c) & R18F    & 10, 28 & L40S \(\to\) EPYC \(\to\) L40S   & 15         & 5{,}000 \\
+(d) & YOLO26n & 4, 28  & BF3 \(\to\) L40S \(\to\) EPYC    & \multicolumn{2}{r}{(with a)} \\
+(e) & R18F    & 19; 10, 28 & L40S \(\to\) EPYC; EPYC \(\to\) L40S \(\to\) BF3 & 5 & 15{,}000 \\
+(f) & R18F$^\dagger$ & 10, 19, 28 & L40S, EPYC, BF3          & 15         & 9{,}500 \\
+\midrule
+\multicolumn{4}{@{}l}{Total (4 runs)} & 43 & 30{,}232 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize $^\dagger$R50F and YOLO26n remain on the L40S; requests: 5{,}000 R18F, 3{,}000 R50F, 1{,}500 YOLO26n.
+\end{table}
