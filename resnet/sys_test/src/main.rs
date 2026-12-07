@@ -652,7 +652,9 @@ fn now_unix_ms() -> u64 {
 fn kernel_types_in_range(model: &str, de: u64, ate: u64) -> Result<HashSet<u8>, String> {
     let reg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string("../models.json").map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    let dfg_rel = reg.get(model).and_then(|e| e.get("dfg_path")).and_then(|p| p.as_str())
+    // 01/12: a chave de rota pode trazer prioridade (prioridade<<8 | modelo); o DFG é do modelo.
+    let base_key = model.parse::<u32>().map(|m| (m & 0xFF).to_string()).unwrap_or_else(|_| model.to_string());
+    let dfg_rel = reg.get(base_key.as_str()).and_then(|e| e.get("dfg_path")).and_then(|p| p.as_str())
         .ok_or_else(|| format!("modelo {} sem dfg_path em ../models.json", model))?;
     let dfg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("../{}", dfg_rel)).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;

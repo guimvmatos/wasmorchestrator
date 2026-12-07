@@ -187,7 +187,8 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     let models_registry: ModelsRegistry = read_json_file(std::path::Path::new(MODELS_JSON_PATH))
         .unwrap_or_else(|e| panic!("Erro ao ler/parsear {} (registro central de modelos): {}", MODELS_JSON_PATH, e));
 
-    let model_key = client_req.model_id.to_string();
+    // 01/12: model_id do cliente = prioridade<<8 | modelo; o grafo é pelo modelo.
+    let model_key = (client_req.model_id & 0xFF).to_string();
     let model_entry = match models_registry.get(&model_key) {
         Some(entry) => entry,
         None => {
@@ -274,7 +275,7 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     // 12/11: a requisição inteira segue a versão do corte que vale AGORA:
     // carimba a versão nos 16 bits altos do model_id (os grupos repassam o
     // model_id intacto e usam essa versão do histórico em todos os saltos).
-    let model_key_s = client_req.model_id.to_string();
+    let model_key_s = (client_req.model_id & 0xFFFF).to_string(); // 01/12: chave de rota (prioridade|modelo)
     let route_ver: u32 = routing.route_version.get(&model_key_s).copied().unwrap_or(0) & 0xFFFF;
     let ranges_now: Option<&Vec<StepRange>> = if route_ver > 0 {
         routing.step_routes_hist.get(&model_key_s).and_then(|h| h.get(&route_ver.to_string()))
@@ -287,6 +288,11 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
         .map(|r| r.no.clone());
     let mut data = data;
     data.model_id = (client_req.model_id & 0xFFFF) | (route_ver << 16);
+    // 01/12: rastreio da admissão (versão carimbada em cada requisição).
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("handler_trace.csv") {
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let _ = writeln!(f, "{},{},{},{},{}", ts, data.request, client_req.model_id & 0xFFFF, route_ver, data.model_id);
+    }
     let target_address = match step_dest {
         Some(d) => d,
         None => routing.table.get(&first_kernel_type)

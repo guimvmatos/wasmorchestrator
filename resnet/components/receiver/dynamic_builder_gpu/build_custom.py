@@ -1348,7 +1348,27 @@ thread_local! {{
     static LOG_BUF: RefCell<Vec<String>> = RefCell::new(Vec::new());
 }}
 
+// 01/12: rastreio. Toda linha do log leva o model_id cru da requisição
+// (versão<<16 | prioridade<<8 | modelo), a versão, a chave de rota, o nó
+// (ip:porta pública deste grupo) e se a versão carimbada faltou no histórico.
+thread_local! {{
+    static TRACE_MID: std::cell::Cell<u32> = std::cell::Cell::new(0);
+    static TRACE_MISS: std::cell::Cell<bool> = std::cell::Cell::new(false);
+}}
+
 fn log_push(line: String) {{
+    let line = match serde_json::from_str::<serde_json::Value>(&line) {{
+        Ok(serde_json::Value::Object(mut o)) => {{
+            let mid = TRACE_MID.with(|c| c.get());
+            o.insert("mid".to_string(), serde_json::json!(mid));
+            o.insert("ver".to_string(), serde_json::json!(mid >> 16));
+            o.insert("key".to_string(), serde_json::json!(mid & 0xFFFF));
+            o.insert("node".to_string(), serde_json::json!(SELF_ADDR.with(|a| a.borrow().clone())));
+            o.insert("ver_miss".to_string(), serde_json::json!(TRACE_MISS.with(|c| c.get())));
+            serde_json::Value::Object(o).to_string()
+        }}
+        _ => line,
+    }};
     LOG_BUF.with(|b| b.borrow_mut().push(line));
 }}
 
@@ -1522,9 +1542,13 @@ thread_local! {{
 /// grupo. None = sem faixa (vale a rota por tipo) ou a faixa é deste grupo.
 fn step_route_dest(routing: &RoutingTable, model_id: u32, step: u32) -> Option<String> {{
     // model_id = modelo (16 bits baixos) | versão do corte (16 bits altos).
+    // 01/12: chave de rota = prioridade<<8 | modelo (16 bits baixos); versão nos 16 altos.
     let m = (model_id & 0xFFFF).to_string();
     let v = model_id >> 16;
     let hist = if v > 0 {{ routing.step_routes_hist.get(&m).and_then(|h| h.get(&v.to_string())) }} else {{ None }};
+    if v > 0 && hist.is_none() {{
+        TRACE_MISS.with(|c| c.set(true));
+    }}
     let ranges = match hist {{ Some(r) => r, None => routing.step_routes.get(&m)? }};
     let r = ranges.iter().find(|r| r.de <= step && step <= r.ate)?;
     let is_self = SELF_ADDR.with(|a| *a.borrow() == r.no);
@@ -1932,12 +1956,14 @@ fn handle_client(
 
         let t_de = Instant::now(); // [T]
         let mut input_img: WitData = decode_frame(&buffer);
+        TRACE_MID.with(|c| c.set(input_img.model_id)); // 01/12
+        TRACE_MISS.with(|c| c.set(false));
         let deserialize_us = t_de.elapsed().as_micros() as u64; // [T]
 
         // Seleciona o grafo do modelo pedido por esta request (antes: um
         // único grafo fixo pra qualquer model_id — ver claude/project-state.md).
-        let graph = graphs.get(&(input_img.model_id & 0xFFFF)).unwrap_or_else(|| {{
-            panic!("model_id {{}} não encontrado no registro de grafos (models.json)", input_img.model_id & 0xFFFF)
+        let graph = graphs.get(&(input_img.model_id & 0xFF)).unwrap_or_else(|| {{
+            panic!("model_id {{}} não encontrado no registro de grafos (models.json)", input_img.model_id & 0xFF)
         }});
 
         *initialized += 1; // [T] contador de requisições atendidas por este processo

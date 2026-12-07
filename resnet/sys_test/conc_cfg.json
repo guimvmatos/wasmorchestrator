@@ -1,0 +1,141 @@
+{
+ "_doc": "Edite só os IPs se mudarem. prio 1 = clientes _1 (são os cortados); prio 0 = _2 (ficam na T1000).",
+ "handler": "200.18.102.33:8050",
+ "entry": "peach",
+ "sys": {
+  "peach": "200.18.102.33:9999",
+  "notebook": "200.18.102.19:9999",
+  "mario": "200.18.102.27:9999"
+ },
+ "groups": {
+  "peach": "200.18.102.33:18080",
+  "notebook": "200.18.102.19:18080",
+  "mario": "200.18.102.27:18080"
+ },
+ "client_bin": "/home/guimvmatos/Documents/wasmorchestrator/resnet/components/client/target/release/client",
+ "inputs": {
+  "cls": "/home/guimvmatos/Documents/wasmorchestrator/resnet/components/client/input_image2.bin",
+  "yolo": "/home/guimvmatos/Documents/wasmorchestrator/resnet/components/client/input_image.bin"
+ },
+ "order": "entry-last",
+ "ramp_s": 30,
+ "after_ramp_s": 30,
+ "clients": [
+  {
+   "name": "r18f_1",
+   "model": 6,
+   "prio": 1,
+   "input": "cls",
+   "port": 9101
+  },
+  {
+   "name": "r18f_2",
+   "model": 6,
+   "prio": 0,
+   "input": "cls",
+   "port": 9102
+  },
+  {
+   "name": "r34f_1",
+   "model": 7,
+   "prio": 1,
+   "input": "cls",
+   "port": 9103
+  },
+  {
+   "name": "r34f_2",
+   "model": 7,
+   "prio": 0,
+   "input": "cls",
+   "port": 9104
+  },
+  {
+   "name": "r50f_1",
+   "model": 8,
+   "prio": 1,
+   "input": "cls",
+   "port": 9105
+  },
+  {
+   "name": "r50f_2",
+   "model": 8,
+   "prio": 0,
+   "input": "cls",
+   "port": 9106
+  },
+  {
+   "name": "vggf_1",
+   "model": 9,
+   "prio": 1,
+   "input": "cls",
+   "port": 9107
+  },
+  {
+   "name": "vggf_2",
+   "model": 9,
+   "prio": 0,
+   "input": "cls",
+   "port": 9108
+  },
+  {
+   "name": "yolo26n_1",
+   "model": 3,
+   "prio": 1,
+   "input": "yolo",
+   "port": 9109
+  },
+  {
+   "name": "yolo26n_2",
+   "model": 3,
+   "prio": 0,
+   "input": "yolo",
+   "port": 9110
+  }
+ ],
+ "phases": [
+  {
+   "label": "corte_prio1",
+   "hold_s": 120,
+   "cuts": [
+    {
+     "client": "r18f_1",
+     "points": "all",
+     "groups": [
+      "notebook"
+     ]
+    },
+    {
+     "client": "r34f_1",
+     "points": "61",
+     "groups": [
+      "peach",
+      "mario"
+     ]
+    },
+    {
+     "client": "r50f_1",
+     "points": "45",
+     "groups": [
+      "peach",
+      "notebook"
+     ]
+    },
+    {
+     "client": "vggf_1",
+     "points": "all",
+     "groups": [
+      "notebook"
+     ]
+    },
+    {
+     "client": "yolo26n_1",
+     "points": "17",
+     "groups": [
+      "peach",
+      "notebook"
+     ]
+    }
+   ]
+  }
+ ]
+}
