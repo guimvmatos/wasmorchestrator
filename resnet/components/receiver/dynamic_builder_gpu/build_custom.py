@@ -1141,7 +1141,7 @@ def lane_plan(active_kernel_ids, variant_map):
     ident = [k for k in (7, 9) if k in active_kernel_ids]
     return sorted(gpu_lane + extras + ident), extras
 
-GPU_LANE_HELPERS = '\n// ===== 10/11 (4c): via residente na GPU =====================================\n// Um device por GRUPO (antes: um por kernel). Os kernels GPU recebem o device\n// (borrow) e o tensor de entrada como handle de buffer da GPU, e devolvem a\n// saída como handle. O dado só desce para a CPU quando o próximo passo é de\n// CPU, vai para a rede ou é a saída final. Arquivo `gpu_resident_off` no\n// diretório do sys: baixa depois de TODO passo (comportamento antigo, para\n// medir antes × depois sem recompilar).\nuse bindings::wasi::webgpu::webgpu;\nuse bindings::wasi_gfx_runtime::wasi_webgpu::sync_io;\n\n#[derive(Clone)]\nstruct GpuT {\n    buf: Rc<webgpu::GpuBuffer>,\n    len: usize,\n}\n\nthread_local! {\n    static GROUP_DEV: RefCell<Option<Rc<webgpu::GpuDevice>>> = RefCell::new(None);\n    // (request, passo produtor) -> (tensor, consumidores que ainda faltam)\n    static GPU_REG: RefCell<HashMap<(u32, u32), (GpuT, u32)>> = RefCell::new(HashMap::new());\n    // (request, passo do Add) -> 1º ramo\n    static GPU_ADD_JOIN: RefCell<HashMap<(u32, u32), GpuT>> = RefCell::new(HashMap::new());\n}\n\nfn group_device() -> Rc<webgpu::GpuDevice> {\n    GROUP_DEV.with(|d| {\n        if d.borrow().is_none() {\n            let gpu = webgpu::get_gpu();\n            let opts = webgpu::GpuRequestAdapterOptions {\n                feature_level: None,\n                power_preference: Some(webgpu::GpuPowerPreference::HighPerformance),\n                force_fallback_adapter: None,\n                xr_compatible: None,\n            };\n            let adapter = wit_bindgen::block_on(gpu.request_adapter(Some(opts))).expect("sem adapter de GPU");\n            let info = adapter.info();\n            eprintln!("[GPU4C] device do grupo: vendor=\'{}\' device=\'{}\'", info.vendor(), info.device());\n            // limites altos para as FC grandes (VGG), como o gemm_gpu já fazia\n            let limits = adapter.limits();\n            let rl = webgpu::RecordOptionGpuSize64::new();\n            rl.add("maxStorageBufferBindingSize", Some(limits.max_storage_buffer_binding_size()));\n            rl.add("maxBufferSize", Some(limits.max_buffer_size()));\n            let desc = webgpu::GpuDeviceDescriptor {\n                required_features: None,\n                required_limits: Some(rl),\n                default_queue: None,\n                label: Some("grupo".to_string()),\n            };\n            let dev = wit_bindgen::block_on(adapter.request_device(Some(desc))).expect("request_device falhou");\n            *d.borrow_mut() = Some(Rc::new(dev));\n        }\n        Rc::clone(d.borrow().as_ref().unwrap())\n    })\n}\n\nfn gpu_resident_off() -> bool {\n    std::path::Path::new("gpu_resident_off").exists()\n}\n\nfn gpu_upload(dev: &webgpu::GpuDevice, data: &[f32]) -> GpuT {\n    let n = data.len().max(1);\n    let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {\n        label: None,\n        size: (n * 4) as u64,\n        usage: webgpu::GpuBufferUsage::STORAGE | webgpu::GpuBufferUsage::COPY_SRC | webgpu::GpuBufferUsage::COPY_DST,\n        mapped_at_creation: Some(true),\n    });\n    if !data.is_empty() {\n        let bytes: &[u8] = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8, data.len() * 4) };\n        b.get_mapped_range_set_with_copy(bytes, None, None).unwrap();\n    }\n    b.unmap().unwrap();\n    GpuT { buf: Rc::new(b), len: data.len() }\n}\n\nfn gpu_download(dev: &webgpu::GpuDevice, t: &GpuT) -> Vec<f32> {\n    let n = t.len.max(1);\n    let stg = dev.create_buffer(&webgpu::GpuBufferDescriptor {\n        label: None,\n        size: (n * 4) as u64,\n        usage: webgpu::GpuBufferUsage::MAP_READ | webgpu::GpuBufferUsage::COPY_DST,\n        mapped_at_creation: None,\n    });\n    let enc = dev.create_command_encoder(None);\n    enc.copy_buffer_to_buffer(&t.buf, None, &stg, None, None);\n    dev.queue().submit(&[&enc.finish(None)]);\n    let bytes = sync_io::map_and_read_sync(&stg, webgpu::GpuMapMode::READ, Some(0), None)\n        .expect("map_and_read_sync falhou");\n    let mut v = vec![0.0f32; t.len];\n    let k = (t.len * 4).min(bytes.len());\n    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), v.as_mut_ptr() as *mut u8, k) };\n    v\n}\n\nfn gpu_reg_take(request: u32, producer: u32) -> Option<GpuT> {\n    GPU_REG.with(|r| {\n        let mut r = r.borrow_mut();\n        let key = (request, producer);\n        let (t, left) = r.get_mut(&key)?;\n        let out = t.clone();\n        *left -= 1;\n        if *left == 0 {\n            r.remove(&key);\n        }\n        Some(out)\n    })\n}\n\n/// O passo `step` deste modelo vai pela via residente aqui?\nfn lane_eligible(graph: &ModelGraph, routing: &RoutingTable, model_id: u32, step: u32) -> bool {\n    let Some(node) = graph.steps.iter().find(|s| s.step == step) else { return false };\n    if !LANE_KERNELS.contains(&node.kernel_type) || !LOCAL_KERNELS.contains(&node.kernel_type) {\n        return false;\n    }\n    if node.kernel_type == 5 && !node.params.const_path.is_empty() {\n        return false; // Add com constante: CPU\n    }\n    step_route_dest(routing, model_id, step).is_none()\n}\n'
+GPU_LANE_HELPERS = '\n// ===== 10/11 (4c): via residente na GPU =====================================\n// Um device por GRUPO (antes: um por kernel). Os kernels GPU recebem o device\n// (borrow) e o tensor de entrada como handle de buffer da GPU, e devolvem a\n// saída como handle. O dado só desce para a CPU quando o próximo passo é de\n// CPU, vai para a rede ou é a saída final. Arquivo `gpu_resident_off` no\n// diretório do sys: baixa depois de TODO passo (comportamento antigo, para\n// medir antes × depois sem recompilar).\nuse bindings::wasi::webgpu::webgpu;\nuse bindings::wasi_gfx_runtime::wasi_webgpu::sync_io;\n\n#[derive(Clone)]\nstruct GpuT {\n    buf: Rc<webgpu::GpuBuffer>,\n    len: usize,\n}\n\nthread_local! {\n    static GROUP_DEV: RefCell<Option<Rc<webgpu::GpuDevice>>> = RefCell::new(None);\n    // (request, passo produtor) -> (tensor, consumidores que ainda faltam)\n    static GPU_REG: RefCell<HashMap<(u32, u32), (GpuT, u32)>> = RefCell::new(HashMap::new());\n    // (request, passo do Add) -> 1º ramo\n    static GPU_ADD_JOIN: RefCell<HashMap<(u32, u32), GpuT>> = RefCell::new(HashMap::new());\n}\n\nfn group_device() -> Rc<webgpu::GpuDevice> {\n    GROUP_DEV.with(|d| {\n        if d.borrow().is_none() {\n            let gpu = webgpu::get_gpu();\n            let opts = webgpu::GpuRequestAdapterOptions {\n                feature_level: None,\n                power_preference: Some(webgpu::GpuPowerPreference::HighPerformance),\n                force_fallback_adapter: None,\n                xr_compatible: None,\n            };\n            let adapter = wit_bindgen::block_on(gpu.request_adapter(Some(opts))).expect("sem adapter de GPU");\n            let info = adapter.info();\n            eprintln!("[GPU4C] device do grupo: vendor=\'{}\' device=\'{}\'", info.vendor(), info.device());\n            // limites altos para as FC grandes (VGG), como o gemm_gpu já fazia\n            let limits = adapter.limits();\n            let rl = webgpu::RecordOptionGpuSize64::new();\n            rl.add("maxStorageBufferBindingSize", Some(limits.max_storage_buffer_binding_size()));\n            rl.add("maxBufferSize", Some(limits.max_buffer_size()));\n            let desc = webgpu::GpuDeviceDescriptor {\n                required_features: None,\n                required_limits: Some(rl),\n                default_queue: None,\n                label: Some("grupo".to_string()),\n            };\n            let dev = wit_bindgen::block_on(adapter.request_device(Some(desc))).expect("request_device falhou");\n            *d.borrow_mut() = Some(Rc::new(dev));\n        }\n        Rc::clone(d.borrow().as_ref().unwrap())\n    })\n}\n\nfn gpu_resident_off() -> bool {\n    std::path::Path::new("gpu_resident_off").exists()\n}\n\n// 09/12: buffers de entrada reaproveitados por tamanho (a imagem de cada\n// requisição é nova e é escrita na fila; só o espaço na GPU é reaproveitado).\n// Reusa só se ninguém mais segura o buffer (Rc com 1 dono).\nthread_local! {\n    static GPU_UPBUF: RefCell<HashMap<usize, Rc<webgpu::GpuBuffer>>> = RefCell::new(HashMap::new());\n}\n\nfn gpu_upload(dev: &webgpu::GpuDevice, data: &[f32]) -> GpuT {\n    let n = data.len().max(1);\n    let reuse = GPU_UPBUF.with(|m| m.borrow().get(&n).filter(|b| Rc::strong_count(b) == 1).cloned());\n    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8, data.len() * 4) };\n    if let Some(b) = reuse {\n        if !data.is_empty() {\n            dev.queue().write_buffer_with_copy(&b, 0, bytes, None, None).unwrap();\n        }\n        return GpuT { buf: b, len: data.len() };\n    }\n    let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {\n        label: None,\n        size: (n * 4) as u64,\n        usage: webgpu::GpuBufferUsage::STORAGE | webgpu::GpuBufferUsage::COPY_SRC | webgpu::GpuBufferUsage::COPY_DST,\n        mapped_at_creation: Some(true),\n    });\n    if !data.is_empty() {\n        b.get_mapped_range_set_with_copy(bytes, None, None).unwrap();\n    }\n    b.unmap().unwrap();\n    let b = Rc::new(b);\n    if n >= 4096 {\n        GPU_UPBUF.with(|m| { m.borrow_mut().insert(n, Rc::clone(&b)); });\n    }\n    GpuT { buf: b, len: data.len() }\n}\n\nfn gpu_download(dev: &webgpu::GpuDevice, t: &GpuT) -> Vec<f32> {\n    let n = t.len.max(1);\n    let stg = dev.create_buffer(&webgpu::GpuBufferDescriptor {\n        label: None,\n        size: (n * 4) as u64,\n        usage: webgpu::GpuBufferUsage::MAP_READ | webgpu::GpuBufferUsage::COPY_DST,\n        mapped_at_creation: None,\n    });\n    let enc = dev.create_command_encoder(None);\n    enc.copy_buffer_to_buffer(&t.buf, None, &stg, None, None);\n    dev.queue().submit(&[&enc.finish(None)]);\n    let bytes = sync_io::map_and_read_sync(&stg, webgpu::GpuMapMode::READ, Some(0), None)\n        .expect("map_and_read_sync falhou");\n    let mut v = vec![0.0f32; t.len];\n    let k = (t.len * 4).min(bytes.len());\n    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), v.as_mut_ptr() as *mut u8, k) };\n    v\n}\n\nfn gpu_reg_take(request: u32, producer: u32) -> Option<GpuT> {\n    GPU_REG.with(|r| {\n        let mut r = r.borrow_mut();\n        let key = (request, producer);\n        let (t, left) = r.get_mut(&key)?;\n        let out = t.clone();\n        *left -= 1;\n        if *left == 0 {\n            r.remove(&key);\n        }\n        Some(out)\n    })\n}\n\n/// O passo `step` deste modelo vai pela via residente aqui?\nfn lane_eligible(graph: &ModelGraph, routing: &RoutingTable, model_id: u32, step: u32) -> bool {\n    let Some(node) = graph.steps.iter().find(|s| s.step == step) else { return false };\n    if !LANE_KERNELS.contains(&node.kernel_type) || !LOCAL_KERNELS.contains(&node.kernel_type) {\n        return false;\n    }\n    if node.kernel_type == 5 && !node.params.const_path.is_empty() {\n        return false; // Add com constante: CPU\n    }\n    step_route_dest(routing, model_id, step).is_none()\n}\n'
 GPU_LANE_BLOCK = '\n            // ===== 10/11 (4c): via residente na GPU =====\n            let gpu_in = gpu_reg_take(request_id, origin_step);\n            if step_dest.is_none() && lane_eligible(graph, routing, input_img.model_id, current_step) {\n                let dev = group_device();\n                let inp: GpuT = match gpu_in {\n                    Some(t) => t,\n                    None => gpu_upload(&dev, &current_input),\n                };\n                let in_len = inp.len; // [T]\n                let out: Option<GpuT> = match current_node.kernel_type {\n@@LANE_ARMS@@\n                    _ => unreachable!(),\n                };\n                let lane_us = t_step.elapsed().as_micros() as u64; // [T]\n                {\n                    let log_linha = serde_json::json!({\n                        "request": request_id,\n                        "kernel_id": current_node.kernel_type,\n                        "kernel_type": current_node.kernel_type,\n                        "step": current_step,\n                        "layer_name": current_node.name,\n                        "next_steps": current_node.next_steps,\n                        "call_idx": call_idx,\n                        "ts_unix_ms": ts_unix_ms,\n                        "dispatch": "gpu-resident",\n                        "input_len": in_len,\n                        "output_len": out.as_ref().map(|o| o.len).unwrap_or(0),\n                        "timing_us": { "net_in": net_in_us, "deserialize": deserialize_us, "kernel_call": lane_us }\n                    });\n                    log_push(log_linha.to_string());\n                }\n                let Some(out) = out else { continue; }; // Add esperando o outro ramo\n                if current_node.next_steps.is_empty() {\n                    final_output = gpu_download(&dev, &out);\n                    final_from_step = current_step;\n                    reached_final = true;\n                    break;\n                }\n                let resident = !gpu_resident_off();\n                let mut on_gpu: Vec<u32> = Vec::new();\n                let mut on_host: Vec<u32> = Vec::new();\n                for &nxt in current_node.next_steps.iter() {\n                    if resident && lane_eligible(graph, routing, input_img.model_id, nxt) {\n                        on_gpu.push(nxt);\n                    } else {\n                        on_host.push(nxt);\n                    }\n                }\n                if !on_gpu.is_empty() {\n                    GPU_REG.with(|r| r.borrow_mut().insert((request_id, current_step), (out.clone(), on_gpu.len() as u32)));\n                    for nxt in on_gpu {\n                        queue.push_back((nxt, Vec::new(), current_step));\n                    }\n                }\n                if !on_host.is_empty() {\n                    let host = gpu_download(&dev, &out);\n                    for nxt in on_host {\n                        queue.push_back((nxt, host.clone(), current_step));\n                    }\n                }\n                continue;\n            }\n            // Passo que não vai pela via (CPU, rede, Add com constante...) mas\n            // cujo tensor está na GPU: baixa aqui.\n            if let Some(t) = gpu_in {\n                current_input = gpu_download(&group_device(), &t);\n            }\n'
 
 # 10/11 (4c, parte 2): todos os operadores na via residente.
@@ -1150,8 +1150,72 @@ _GPU_DOWNLOAD_OLD = 'fn gpu_download(dev: &webgpu::GpuDevice, t: &GpuT) -> Vec<f
 _GPU_DOWNLOAD_NEW = 'fn gpu_download(dev: &webgpu::GpuDevice, t: &GpuT) -> Vec<f32> {\n    // 10/11 (4c, parte 2): um staging só, reaproveitado (antes: um novo por\n    // download). O map_and_read_sync já desmapeia antes de voltar.\n    let nbytes = (t.len.max(1) * 4) as u64;\n    let bytes = GPU_STG.with(|s| {\n        let mut s = s.borrow_mut();\n        if s.as_ref().map(|(sz, _)| *sz < nbytes).unwrap_or(true) {\n            let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {\n                label: Some("staging".to_string()),\n                size: nbytes,\n                usage: webgpu::GpuBufferUsage::MAP_READ | webgpu::GpuBufferUsage::COPY_DST,\n                mapped_at_creation: None,\n            });\n            *s = Some((nbytes, b));\n        }\n        let stg = &s.as_ref().unwrap().1;\n        let enc = dev.create_command_encoder(None);\n        enc.copy_buffer_to_buffer(&t.buf, Some(0), stg, Some(0), Some(nbytes));\n        dev.queue().submit(&[&enc.finish(None)]);\n        sync_io::map_and_read_sync(stg, webgpu::GpuMapMode::READ, Some(0), Some(nbytes))\n            .expect("map_and_read_sync falhou")\n    });\n'
 _REG_TAKE_OLD = 'fn gpu_reg_take(request: u32, producer: u32) -> Option<GpuT> {\n    GPU_REG.with(|r| {\n        let mut r = r.borrow_mut();\n        let key = (request, producer);\n        let (t, left) = r.get_mut(&key)?;\n        let out = t.clone();\n        *left -= 1;\n        if *left == 0 {\n            r.remove(&key);\n        }\n        Some(out)\n    })\n}\n'
 _REG_TAKE_NEW = 'fn gpu_reg_take(request: u32, producer: u32, consumer: u32) -> Option<GpuT> {\n    GPU_REG.with(|r| {\n        let mut r = r.borrow_mut();\n        let key = (request, producer, consumer);\n        let q = r.get_mut(&key)?;\n        let out = q.pop_front();\n        if q.is_empty() {\n            r.remove(&key);\n        }\n        out\n    })\n}\n'
-LANE_EXTRA_CODE.update({5: '                5 => {\n                    if !p.const_path.is_empty() {\n                        // Add com constante (decode do YOLO): agora também na GPU\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(gpu_binop(&dev, 0, &inp, &c))\n                    } else {\n                    // Junção do resíduo na GPU. O 1º ramo espera em GPU_ADD_JOIN\n                    // (ou já está no join de CPU, se chegou antes pela rede).\n                    let key = (request_id, current_step);\n                    let other = GPU_ADD_JOIN.with(|j| j.borrow_mut().remove(&key))\n                        .or_else(|| add_branches.remove(&current_step).map(|h| gpu_upload(&dev, &h)));\n                    match other {\n                        Some(o) => {\n                            let b = bindings::planner::addgpuworld::plan::add_r(&dev, inp.len as u32, &o.buf, &inp.buf);\n                            Some(GpuT { buf: Rc::new(b), len: inp.len })\n                        }\n                        None => {\n                            GPU_ADD_JOIN.with(|j| j.borrow_mut().insert(key, inp.clone()));\n                            None\n                        }\n                    }\n                    }\n                }', 10: '                10 => {\n                    let b = opsgpu::unary_r(&dev, 0, inp.len as u32, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 12: '                12 => {\n                    let b = opsgpu::unary_r(&dev, 1, inp.len as u32, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 11: '                11 => {\n                    if !p.const_path.is_empty() {\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(gpu_binop(&dev, 2, &inp, &c))\n                    } else {\n                        match gpu_join_take_any(request_id, current_step) {\n                            Some(first) => Some(gpu_binop(&dev, 2, &first, &inp)),\n                            None => {\n                                gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                                None\n                            }\n                        }\n                    }\n                }', 13: '                13 => {\n                    if current_node.output_routes.is_empty() {\n                        panic!("Step {} (Split) sem output_routes — grafo desatualizado?", current_step);\n                    }\n                    let shape = shape_u32(&p.input_shape);\n                    let sizes: Vec<u32> = match &p.split {\n                        Some(s) => s.clone(),\n                        None => {\n                            let n = p.num_outputs.max(1);\n                            let total = *shape.get(p.axis as usize).unwrap_or(&0);\n                            assert_eq!(total % n, 0, "Split step {}: shape[axis]={} não divide igualmente em num_outputs={}", current_step, total, n);\n                            vec![total / n; n as usize]\n                        }\n                    };\n                    let ax = p.axis as usize;\n                    let outer: u32 = shape[..ax].iter().product();\n                    let inner: u32 = shape[ax + 1..].iter().product();\n                    let total_axis: u32 = sizes.iter().sum();\n                    let mut outs: Vec<GpuT> = Vec::new();\n                    let mut off = 0u32;\n                    for &sz in sizes.iter() {\n                        let chunk = sz * inner;\n                        let o = gpu_alloc(&dev, (outer * chunk) as usize);\n                        opsgpu::copy_strided(&dev, outer, chunk, total_axis * inner, off * inner, chunk, 0, &inp.buf, &o.buf);\n                        outs.push(o);\n                        off += sz;\n                    }\n                    {\n                        let log_linha = serde_json::json!({\n                            "request": request_id,\n                            "kernel_id": 13u8,\n                            "step": current_step,\n                            "layer_name": current_node.name,\n                            "dispatch": "gpu-resident-split",\n                            "output_routes": current_node.output_routes.iter().map(|r| (r.to_step, r.output_index)).collect::<Vec<_>>(),\n                            "input_len": inp.len,\n                            "timing_us": { "net_in": net_in_us, "deserialize": deserialize_us, "kernel_call": t_step.elapsed().as_micros() as u64 }\n                        });\n                        log_push(log_linha.to_string());\n                    }\n                    let resident = !gpu_resident_off();\n                    for route in current_node.output_routes.iter() {\n                        let t = outs.get(route.output_index as usize).unwrap_or_else(|| {\n                            panic!("Split step {}: output_routes aponta output_index {} mas há {} fatias", current_step, route.output_index, outs.len())\n                        }).clone();\n                        if resident && lane_eligible(graph, routing, input_img.model_id, route.to_step) {\n                            gpu_reg_put(request_id, current_step, route.to_step, t);\n                            queue.push_back((route.to_step, Vec::new(), current_step));\n                        } else {\n                            queue.push_back((route.to_step, gpu_download(&dev, &t), current_step));\n                        }\n                    }\n                    continue;\n                }', 14: '                14 => {\n                    if p.input_order.is_empty() {\n                        panic!("Step {} (Concat) sem input_order nos params — grafo desatualizado?", current_step);\n                    }\n                    if p.input_order.iter().any(|e| e.is_const) {\n                        panic!("Concat step {}: entrada constante no input_order ainda não é suportada", current_step);\n                    }\n                    gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                    if gpu_join_count(request_id, current_step) < p.input_order.len() {\n                        None\n                    } else {\n                        let shapes: Vec<Vec<u32>> = p.input_order.iter().map(|e| shape_u32(&e.shape)).collect();\n                        let ax = p.axis as usize;\n                        let outer: u32 = shapes[0][..ax].iter().product();\n                        let inner: u32 = shapes[0][ax + 1..].iter().product();\n                        let total_axis: u32 = shapes.iter().map(|s| s[ax]).sum();\n                        let out = gpu_alloc(&dev, (outer * total_axis * inner) as usize);\n                        let mut run = 0u32;\n                        for (e, sh) in p.input_order.iter().zip(shapes.iter()) {\n                            let src_step = e.step.unwrap_or_else(|| panic!("Concat step {}: entrada sem step de origem", current_step));\n                            let src = gpu_join_take(request_id, current_step, src_step)\n                                .unwrap_or_else(|| panic!("Concat step {}: faltou o ramo do step {}", current_step, src_step));\n                            let chunk = sh[ax] * inner;\n                            opsgpu::copy_strided(&dev, outer, chunk, chunk, 0, total_axis * inner, run * inner, &src.buf, &out.buf);\n                            run += sh[ax];\n                        }\n                        gpu_join_clear(request_id, current_step);\n                        Some(out)\n                    }\n                }', 15: '                15 => Some(inp.clone()),', 16: '                16 => {\n                    let shape = shape_u32(&p.input_shape);\n                    let b = opsgpu::transpose_r(&dev, &shape, &p.perm, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 17: '                17 => {\n                    let pair: Option<(GpuT, GpuT)> = if !p.lhs_const_path.is_empty() {\n                        Some((gpu_const(&dev, &p.lhs_const_path), inp.clone()))\n                    } else if !p.rhs_const_path.is_empty() {\n                        Some((inp.clone(), gpu_const(&dev, &p.rhs_const_path)))\n                    } else {\n                        let l = p.lhs_step.unwrap_or_else(|| panic!("Step {}: MatMul sem params.lhs_step — grafo desatualizado?", current_step));\n                        let r = p.rhs_step.unwrap_or_else(|| panic!("Step {}: MatMul sem params.rhs_step — grafo desatualizado?", current_step));\n                        if l == r {\n                            panic!("Step {}: MatMul com lhs_step == rhs_step ({}) não é suportado", current_step, l);\n                        }\n                        gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)\n                    };\n                    match pair {\n                        Some((a, b)) => {\n                            let (buf, n) = opsgpu::matmul_r(&dev, &shape_u32(&p.lhs_shape), &shape_u32(&p.rhs_shape), &a.buf, &b.buf);\n                            Some(GpuT { buf: Rc::new(buf), len: n as usize })\n                        }\n                        None => None,\n                    }\n                }', 18: '                18 => {\n                    let (b, n) = opsgpu::resize_r(&dev, p.channels, p.h_in, p.w_in, p.scale_h, p.scale_w, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: n as usize })\n                }', 19: '                19 => {\n                    let shape = shape_u32(&p.input_shape);\n                    let starts: Vec<i32> = p.starts.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();\n                    let ends: Vec<i32> = p.ends.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();\n                    let steps: Vec<i32> = p.steps.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();\n                    let (b, n) = opsgpu::slice_r(&dev, &shape, &starts, &ends, &p.axes, &steps, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: n as usize })\n                }', 22: '                22 => {\n                    let shape = shape_u32(&p.input_shape);\n                    let b = opsgpu::softmax_r(&dev, &shape, p.axis, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 20: '                20 => {\n                    if !p.const_path.is_empty() {\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(if p.const_is_first { gpu_binop(&dev, 1, &c, &inp) } else { gpu_binop(&dev, 1, &inp, &c) })\n                    } else {\n                        match (p.lhs_step, p.rhs_step) {\n                            (Some(l), Some(r)) if l == r => Some(gpu_binop(&dev, 1, &inp, &inp)),\n                            (Some(l), Some(r)) => gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)\n                                .map(|(a, b)| gpu_binop(&dev, 1, &a, &b)),\n                            _ => match gpu_join_take_any(request_id, current_step) {\n                                Some(first) => Some(gpu_binop(&dev, 1, &first, &inp)),\n                                None => {\n                                    gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                                    None\n                                }\n                            },\n                        }\n                    }\n                }', 21: '                21 => {\n                    if !p.const_path.is_empty() {\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(if p.const_is_first { gpu_binop(&dev, 3, &c, &inp) } else { gpu_binop(&dev, 3, &inp, &c) })\n                    } else {\n                        match (p.lhs_step, p.rhs_step) {\n                            (Some(l), Some(r)) if l == r => Some(gpu_binop(&dev, 3, &inp, &inp)),\n                            (Some(l), Some(r)) => gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)\n                                .map(|(a, b)| gpu_binop(&dev, 3, &a, &b)),\n                            _ => match gpu_join_take_any(request_id, current_step) {\n                                Some(first) => Some(gpu_binop(&dev, 3, &first, &inp)),\n                                None => {\n                                    gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                                    None\n                                }\n                            },\n                        }\n                    }\n                }'})
+LANE_EXTRA_CODE.update({5: '                5 => {\n                    if !p.const_path.is_empty() {\n                        // Add com constante (decode do YOLO): agora também na GPU\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(gpu_binop(&dev, 0, &inp, &c))\n                    } else {\n                    // Junção do resíduo na GPU. O 1º ramo espera em GPU_ADD_JOIN\n                    // (ou já está no join de CPU, se chegou antes pela rede).\n                    let key = (request_id, current_step);\n                    let other = GPU_ADD_JOIN.with(|j| j.borrow_mut().remove(&key))\n                        .or_else(|| add_branches.remove(&current_step).map(|h| gpu_upload(&dev, &h)));\n                    match other {\n                        Some(o) => {\n                            let b = bindings::planner::addgpuworld::plan::add_r(&dev, inp.len as u32, &o.buf, &inp.buf);\n                            Some(GpuT { buf: Rc::new(b), len: inp.len })\n                        }\n                        None => {\n                            GPU_ADD_JOIN.with(|j| j.borrow_mut().insert(key, inp.clone()));\n                            None\n                        }\n                    }\n                    }\n                }', 10: '                10 => {\n                    let b = opsgpu::unary_r(&dev, 0, inp.len as u32, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 12: '                12 => {\n                    let b = opsgpu::unary_r(&dev, 1, inp.len as u32, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 11: '                11 => {\n                    if !p.const_path.is_empty() {\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(gpu_binop(&dev, 2, &inp, &c))\n                    } else {\n                        match gpu_join_take_any(request_id, current_step) {\n                            Some(first) => Some(gpu_binop(&dev, 2, &first, &inp)),\n                            None => {\n                                gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                                None\n                            }\n                        }\n                    }\n                }', 13: '                13 => {\n                    if current_node.output_routes.is_empty() {\n                        panic!("Step {} (Split) sem output_routes — grafo desatualizado?", current_step);\n                    }\n                    let shape = shape_u32(&p.input_shape);\n                    let sizes: Vec<u32> = match &p.split {\n                        Some(s) => s.clone(),\n                        None => {\n                            let n = p.num_outputs.max(1);\n                            let total = *shape.get(p.axis as usize).unwrap_or(&0);\n                            assert_eq!(total % n, 0, "Split step {}: shape[axis]={} não divide igualmente em num_outputs={}", current_step, total, n);\n                            vec![total / n; n as usize]\n                        }\n                    };\n                    let ax = p.axis as usize;\n                    let outer: u32 = shape[..ax].iter().product();\n                    let inner: u32 = shape[ax + 1..].iter().product();\n                    let total_axis: u32 = sizes.iter().sum();\n                    let mut outs: Vec<GpuT> = Vec::new();\n                    let mut off = 0u32;\n                    for &sz in sizes.iter() {\n                        let chunk = sz * inner;\n                        let o = gpu_alloc(&dev, (outer * chunk) as usize);\n                        opsgpu::copy_strided(&dev, outer, chunk, total_axis * inner, off * inner, chunk, 0, &inp.buf, &o.buf);\n                        outs.push(o);\n                        off += sz;\n                    }\n                    {\n                        let log_linha = serde_json::json!({\n                            "request": request_id,\n                            "kernel_id": 13u8,\n                            "step": current_step,\n                            "layer_name": current_node.name,\n                            "dispatch": "gpu-resident-split",\n                            "output_routes": current_node.output_routes.iter().map(|r| (r.to_step, r.output_index)).collect::<Vec<_>>(),\n                            "input_len": inp.len,\n                            "timing_us": { "net_in": net_in_us, "deserialize": deserialize_us, "kernel_call": t_step.elapsed().as_micros() as u64 }\n                        });\n                        log_push(log_linha.to_string());\n                    }\n                    let resident = !gpu_resident_off();\n                    for route in current_node.output_routes.iter() {\n                        let t = outs.get(route.output_index as usize).unwrap_or_else(|| {\n                            panic!("Split step {}: output_routes aponta output_index {} mas há {} fatias", current_step, route.output_index, outs.len())\n                        }).clone();\n                        if resident && lane_eligible(graph, routing, input_img.model_id, route.to_step) {\n                            gpu_reg_put(request_id, current_step, route.to_step, t);\n                            queue.push_back((route.to_step, Vec::new(), current_step));\n                        } else {\n                            queue.push_back((route.to_step, gpu_download(&dev, &t), current_step));\n                        }\n                    }\n                    continue;\n                }', 14: '                14 => {\n                    if p.input_order.is_empty() {\n                        panic!("Step {} (Concat) sem input_order nos params — grafo desatualizado?", current_step);\n                    }\n                    if p.input_order.iter().any(|e| e.is_const) {\n                        panic!("Concat step {}: entrada constante no input_order ainda não é suportada", current_step);\n                    }\n                    gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                    if gpu_join_count(request_id, current_step) < p.input_order.len() {\n                        None\n                    } else {\n                        let shapes: Vec<Vec<u32>> = p.input_order.iter().map(|e| shape_u32(&e.shape)).collect();\n                        let ax = p.axis as usize;\n                        let outer: u32 = shapes[0][..ax].iter().product();\n                        let inner: u32 = shapes[0][ax + 1..].iter().product();\n                        let total_axis: u32 = shapes.iter().map(|s| s[ax]).sum();\n                        // 09/12: até 4 entradas, o Concat inteiro numa chamada do opsgpu (um envio só).\n                        let srcs: Vec<GpuT> = p.input_order.iter().map(|e| {\n                            let src_step = e.step.unwrap_or_else(|| panic!("Concat step {}: entrada sem step de origem", current_step));\n                            gpu_join_take(request_id, current_step, src_step)\n                                .unwrap_or_else(|| panic!("Concat step {}: faltou o ramo do step {}", current_step, src_step))\n                        }).collect();\n                        let total_len = (outer * total_axis * inner) as usize;\n                        let out = if srcs.len() <= 4 {\n                            let lens: Vec<u32> = shapes.iter().map(|s| s[ax]).collect();\n                            let r: Vec<&webgpu::GpuBuffer> = (0..4).map(|i| &*srcs[if i < srcs.len() { i } else { 0 }].buf).collect();\n                            let b = opsgpu::concat_r(&dev, outer, inner, &lens, r[0], r[1], r[2], r[3]);\n                            GpuT { buf: Rc::new(b), len: total_len }\n                        } else {\n                            let out = gpu_alloc(&dev, total_len);\n                            let mut run = 0u32;\n                            for (src, sh) in srcs.iter().zip(shapes.iter()) {\n                                let chunk = sh[ax] * inner;\n                                opsgpu::copy_strided(&dev, outer, chunk, chunk, 0, total_axis * inner, run * inner, &src.buf, &out.buf);\n                                run += sh[ax];\n                            }\n                            out\n                        };\n                        gpu_join_clear(request_id, current_step);\n                        Some(out)\n                    }\n                }', 15: '                15 => Some(inp.clone()),', 16: '                16 => {\n                    let shape = shape_u32(&p.input_shape);\n                    let b = opsgpu::transpose_r(&dev, &shape, &p.perm, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 17: '                17 => {\n                    let pair: Option<(GpuT, GpuT)> = if !p.lhs_const_path.is_empty() {\n                        Some((gpu_const(&dev, &p.lhs_const_path), inp.clone()))\n                    } else if !p.rhs_const_path.is_empty() {\n                        Some((inp.clone(), gpu_const(&dev, &p.rhs_const_path)))\n                    } else {\n                        let l = p.lhs_step.unwrap_or_else(|| panic!("Step {}: MatMul sem params.lhs_step — grafo desatualizado?", current_step));\n                        let r = p.rhs_step.unwrap_or_else(|| panic!("Step {}: MatMul sem params.rhs_step — grafo desatualizado?", current_step));\n                        if l == r {\n                            panic!("Step {}: MatMul com lhs_step == rhs_step ({}) não é suportado", current_step, l);\n                        }\n                        gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)\n                    };\n                    match pair {\n                        Some((a, b)) => {\n                            let (buf, n) = opsgpu::matmul_r(&dev, &shape_u32(&p.lhs_shape), &shape_u32(&p.rhs_shape), &a.buf, &b.buf);\n                            Some(GpuT { buf: Rc::new(buf), len: n as usize })\n                        }\n                        None => None,\n                    }\n                }', 18: '                18 => {\n                    let (b, n) = opsgpu::resize_r(&dev, p.channels, p.h_in, p.w_in, p.scale_h, p.scale_w, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: n as usize })\n                }', 19: '                19 => {\n                    let shape = shape_u32(&p.input_shape);\n                    let starts: Vec<i32> = p.starts.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();\n                    let ends: Vec<i32> = p.ends.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();\n                    let steps: Vec<i32> = p.steps.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();\n                    let (b, n) = opsgpu::slice_r(&dev, &shape, &starts, &ends, &p.axes, &steps, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: n as usize })\n                }', 22: '                22 => {\n                    let shape = shape_u32(&p.input_shape);\n                    let b = opsgpu::softmax_r(&dev, &shape, p.axis, &inp.buf);\n                    Some(GpuT { buf: Rc::new(b), len: inp.len })\n                }', 20: '                20 => {\n                    if !p.const_path.is_empty() {\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(if p.const_is_first { gpu_binop(&dev, 1, &c, &inp) } else { gpu_binop(&dev, 1, &inp, &c) })\n                    } else {\n                        match (p.lhs_step, p.rhs_step) {\n                            (Some(l), Some(r)) if l == r => Some(gpu_binop(&dev, 1, &inp, &inp)),\n                            (Some(l), Some(r)) => gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)\n                                .map(|(a, b)| gpu_binop(&dev, 1, &a, &b)),\n                            _ => match gpu_join_take_any(request_id, current_step) {\n                                Some(first) => Some(gpu_binop(&dev, 1, &first, &inp)),\n                                None => {\n                                    gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                                    None\n                                }\n                            },\n                        }\n                    }\n                }', 21: '                21 => {\n                    if !p.const_path.is_empty() {\n                        let c = gpu_const(&dev, &p.const_path);\n                        Some(if p.const_is_first { gpu_binop(&dev, 3, &c, &inp) } else { gpu_binop(&dev, 3, &inp, &c) })\n                    } else {\n                        match (p.lhs_step, p.rhs_step) {\n                            (Some(l), Some(r)) if l == r => Some(gpu_binop(&dev, 3, &inp, &inp)),\n                            (Some(l), Some(r)) => gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)\n                                .map(|(a, b)| gpu_binop(&dev, 3, &a, &b)),\n                            _ => match gpu_join_take_any(request_id, current_step) {\n                                Some(first) => Some(gpu_binop(&dev, 3, &first, &inp)),\n                                None => {\n                                    gpu_join_put(request_id, current_step, origin_step, inp.clone());\n                                    None\n                                }\n                            },\n                        }\n                    }\n                }'})
 EXTRA_GPU[100] = {'name': 'opsgpu', 'wit_import': '    import planner:opsgpuworld/plan;', 'wkg_override': '"planner:opsgpuworld" = { path = "../../../kernel/ops_gpu/wit" }', 'wasm_path': '../../../kernel/ops_gpu/target/wasm32-wasip2/release/ops_gpu.wasm'}
+
+# ===== 08/12: fusões novas =====================================================
+# 25 convbnsilu: Conv (+BN opcional) + SiLU. Mesmo formato do 24 (convbnrelu);
+#    sem BN o exportador manda scale/beta/mean/var vazios.
+# 26 addrelu: Add tensor x tensor + Relu (resíduo do ResNet). CPU: kernel
+#    addrelu; GPU: opsgpu binop op 4 (max(a+b, 0)) com a mesma junção do Add.
+def _clone_24_to_25(x):
+    if isinstance(x, dict):
+        return {k: _clone_24_to_25(v) for k, v in x.items()}
+    if isinstance(x, str):
+        return (x.replace("convbnrelu", "convbnsilu")
+                 .replace("                24 =>", "                25 =>")
+                 .replace('format!("24:', 'format!("25:')
+                 .replace("tipo 24", "tipo 25"))
+    return x
+
+KERNELS[25] = _clone_24_to_25(KERNELS[24])
+LANE_CODE[25] = _clone_24_to_25(LANE_CODE[24])
+
+KERNELS[26] = {
+    "name": "addrelu",
+    "wit_import": "    import planner:addreluworld/plan;",
+    "rust_match": """                26 => {
+                    if let Some(first_branch) = add_branches.remove(&current_step) {
+                        vprintln!("Step {}: 2º ramo recebido (addrelu)! Somando buffers de tamanhos {} e {}...", current_step, first_branch.len(), current_input.len());
+                        let data = bindings::planner::addreluworld::plan::Data {
+                            input: current_input.clone(),
+                            output: vec![],
+                            reply_to: reply_to.clone(),
+                            current_kernel: current_step,
+                            request: request_id,
+                            kernels: vec![],
+                            from_step: origin_step,
+                        model_id: input_img.model_id,
+                        };
+                        let res = bindings::planner::addreluworld::plan::addrelu(&first_branch, &current_input, &data);
+                        computed_output = res.output;
+                    } else {
+                        vprintln!("Step {}: 1º ramo guardado no buffer (addrelu). Aguardando outro ramo...", current_step);
+                        add_branches.insert(current_step, current_input);
+                        continue;
+                    }
+                },""",
+    "variants": {
+        "cpu": {
+            "wkg_override": '"planner:addreluworld" = { path = "../../../kernel/addrelu/" }',
+            "wasm_path": "../../../kernel/addrelu/addreluworld_component.wasm",
+        },
+    },
+}
+
+LANE_EXTRA_CODE[26] = """                26 => {
+                    // 08/12: Add + Relu na GPU (opsgpu binop op 4). Mesma junção do Add (5).
+                    let key = (request_id, current_step);
+                    let other = GPU_ADD_JOIN.with(|j| j.borrow_mut().remove(&key))
+                        .or_else(|| add_branches.remove(&current_step).map(|h| gpu_upload(&dev, &h)));
+                    match other {
+                        Some(o) => Some(gpu_binop(&dev, 4, &o, &inp)),
+                        None => {
+                            GPU_ADD_JOIN.with(|j| j.borrow_mut().insert(key, inp.clone()));
+                            None
+                        }
+                    }
+                }"""
 
 def _lane_sub(src, old, new):
     assert src.count(old) == 1, ("4c-2: trecho não encontrado", old[:80])
@@ -1179,7 +1243,7 @@ GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK, "let Some(out) = out else { continue;
     "let Some(out) = out else { continue; }; // junção esperando os outros ramos")
 
 # Tipos leves que vão pela via quando ela existe (componente opsgpu).
-OPS_LANE = (10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
+OPS_LANE = (10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 26)  # 08/12: + 26 addrelu
 # Com a via ativa, Sigmoid/Mul/SiLU/MatMul vão pelo opsgpu; os componentes
 # GPU antigos deles saem da composição (a variante de CPU fica como reserva).
 _LANE_FORCED = [False]
@@ -1199,6 +1263,81 @@ def lane_plan(active_kernel_ids, variant_map):
     extras = light + ([100] if (ops or 5 in active_kernel_ids) else [])
     return sorted(set(gpu_lane + light + ops + ident)), extras
 
+# ===== 08/12: limpeza da via residente ========================================
+# Relu (3) e Add de resíduo (5) passam a usar o opsgpu (unary op 2 / binop op 0):
+# os componentes relu_gpu e add_gpu foram aposentados (eram cópias do mesmo código).
+LANE_EXTRA_CODE[3] = """                3 => {
+                    let b = opsgpu::unary_r(&dev, 2, inp.len as u32, &inp.buf);
+                    Some(GpuT { buf: Rc::new(b), len: inp.len })
+                }"""
+LANE_EXTRA_CODE[5] = _lane_sub(LANE_EXTRA_CODE[5],
+    """                        Some(o) => {
+                            let b = bindings::planner::addgpuworld::plan::add_r(&dev, inp.len as u32, &o.buf, &inp.buf);
+                            Some(GpuT { buf: Rc::new(b), len: inp.len })
+                        }""",
+    """                        Some(o) => Some(gpu_binop(&dev, 0, &o, &inp)),""")
+# Sigmoid/Mul/SiLU/MatMul na GPU sempre vão pelo opsgpu (a via ativa troca a
+# variante para cpu antes de compor): as variantes GPU antigas saem do catálogo.
+for _k in (10, 11, 12, 17):
+    KERNELS[_k]["variants"].pop("gpu", None)
+
+
+def lane_plan(active_kernel_ids, variant_map):
+    """Quais tipos vão pela via residente neste grupo e quais componentes extra
+    entram na composição (08/12: só o opsgpu)."""
+    gpu_lane = [k for k in LANE_CODE if k in active_kernel_ids and variant_map.get(k) == "gpu"]
+    act = bool(gpu_lane) or _LANE_FORCED[0] or any(
+        variant_map.get(k) == "gpu" for k in (10, 11, 12, 17) if k in active_kernel_ids)
+    if not act:
+        return [], []
+    light = [k for k in (3, 5) if k in active_kernel_ids]
+    ops = [k for k in OPS_LANE if k in active_kernel_ids]
+    ident = [k for k in (7, 9) if k in active_kernel_ids]
+    extras = [100] if (ops or light) else []
+    return sorted(set(gpu_lane + light + ops + ident)), extras
+
+
+# ===== 08/12: perfil da placa -> kernels GPU =====================================
+GPU_LANE_HELPERS = _lane_sub(GPU_LANE_HELPERS,
+    "            let info = adapter.info();\n",
+    "            let info = adapter.info();\n"
+    "            GPU_KEY.with(|k| *k.borrow_mut() = format!(\"{}:{}\", info.vendor(), info.device()));\n")
+GPU_LANE_HELPERS += r"""
+// ===== 08/12: perfil da placa =====
+// O sys mede cada placa uma vez (sys_test/calib_gpu.py, wgpu do Python = mesmo
+// wgpu/Vulkan do runtime) e grava em perfis_gpu.json, com a chave
+// "<id do fabricante>:<id do modelo>" (os mesmos números que o WebGPU entrega
+// aqui). O grupo só lê e entrega o perfil a todos os kernels GPU ao subir.
+thread_local! {
+    static GPU_KEY: RefCell<String> = RefCell::new(String::new());
+}
+
+/// [versão, workgroups ao mesmo tempo, workgroup ponto a ponto, workgroup redução]
+fn gpu_perfil() -> Vec<u32> {
+    let _ = group_device(); // garante a placa escolhida (e a chave)
+    let key = GPU_KEY.with(|k| k.borrow().clone());
+    let txt = std::fs::read_to_string("perfis_gpu.json").unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_str(&txt).unwrap_or(serde_json::Value::Null);
+    match v.get(&key) {
+        Some(p) => {
+            let g = |n: &str| p.get(n).and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+            let perfil = vec![1, g("wg_concorrentes"), g("wg_1d"), g("wg_reducao")];
+            eprintln!("[PERFIL] placa {} ({}): wg_concorrentes={} wg_1d={} wg_reducao={}",
+                key, p.get("nome").and_then(|x| x.as_str()).unwrap_or("?"), perfil[1], perfil[2], perfil[3]);
+            perfil
+        }
+        None => {
+            eprintln!("[PERFIL] placa {} sem perfil em perfis_gpu.json: kernels usam os padrões portáveis", key);
+            vec![1, 0, 0, 0]
+        }
+    }
+}
+
+fn gpu_boot_perfil() {
+    let perfil = gpu_perfil();
+@@PERFIL_CALLS@@
+}
+"""
 # 12/11: passo recebido pela rede ("pinned") também entra na via residente.
 GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
     "if step_dest.is_none() && lane_eligible(graph, routing, input_img.model_id, current_step) {",
@@ -1213,6 +1352,364 @@ fn lane_kind_ok(graph: &ModelGraph, step: u32) -> bool {
     !(node.kernel_type == 14 && node.params.input_order.iter().any(|e| e.is_const))
 }
 """
+
+# ===================== 07/12: perfil por etapa =====================
+# Liga com o arquivo `prof_on` no diretório do sys (lido uma vez por conexão).
+# Grava prof_req_<porta>.csv (uma linha por quadro recebido) e
+# prof_step_<porta>.csv (uma linha por passo), junto com o log (depois de
+# responder). Valores guardados como números; o texto só é montado na gravação.
+# `log_off` desliga o log JSON por passo.
+PROF_HELPERS = r"""
+// ===== 07/12: perfil por etapa =====
+const PROF_REQ_HDR: &str = "req,model,port,t_conn,t_hdr,t_read,t_dec,bytes_in,t_steps_end,rep_bytes,rep_ser_us,rep_conn_us,rep_write_us,final,t_end";
+const PROF_STEP_HDR: &str = "req,step,ktype,disp,t_start,dur_us,in_elems,out_elems,w_us,w_elems,call_us,kcomp_ns,abi_back_in,abi_back_out,up_us,sync_us,down_us,net_bytes,net_ser_us,net_conn_us,net_write_us,net_ack_us,net_route_us,gpu_ns,gap_ns";
+
+#[derive(Default, Clone, Copy)]
+struct ProfAcc {
+    w_us: u64,
+    w_elems: u64,
+    call_us: u64,
+    kcomp_ns: u64,
+    abi_back_in: u64,
+    abi_back_out: u64,
+    up_us: u64,
+    sync_us: u64,
+    down_us: u64,
+}
+
+thread_local! {
+    static PROF_ON: std::cell::Cell<bool> = std::cell::Cell::new(false);
+    static LOG_OFF: std::cell::Cell<bool> = std::cell::Cell::new(false);
+    static PROF_T_CONN: std::cell::Cell<u64> = std::cell::Cell::new(0);
+    static PROF_PORT: RefCell<String> = RefCell::new(String::new());
+    static PROF_ACC: std::cell::Cell<ProfAcc> = std::cell::Cell::new(ProfAcc::default());
+    static PROF_CALL_T0: std::cell::Cell<Option<Instant>> = std::cell::Cell::new(None);
+    static PROF_REQ: RefCell<Vec<[u64; 15]>> = RefCell::new(Vec::new());
+    static PROF_STEP: RefCell<Vec<[u64; 25]>> = RefCell::new(Vec::new());
+    // marcas de tempo da GPU (via de GPU): devolve os valores das marcas desta conexão
+    static PROF_TS_HOOK: std::cell::Cell<Option<fn() -> Vec<u64>>> = std::cell::Cell::new(None);
+}
+
+fn prof_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_micros() as u64).unwrap_or(0)
+}
+
+fn prof_on() -> bool {
+    PROF_ON.with(|c| c.get())
+}
+
+fn prof_conn_begin() {
+    PROF_ON.with(|c| c.set(std::path::Path::new("prof_on").exists()));
+    LOG_OFF.with(|c| c.set(std::path::Path::new("log_off").exists()));
+    PROF_T_CONN.with(|c| c.set(prof_now()));
+}
+
+fn prof_step_begin() {
+    if prof_on() {
+        PROF_ACC.with(|c| c.set(ProfAcc::default()));
+    }
+}
+
+fn prof_acc(f: impl FnOnce(&mut ProfAcc)) {
+    if prof_on() {
+        PROF_ACC.with(|c| {
+            let mut a = c.get();
+            f(&mut a);
+            c.set(a);
+        });
+    }
+}
+
+fn prof_w(us: u64, elems: u64) {
+    prof_acc(|a| { a.w_us += us; a.w_elems += elems; });
+}
+
+fn prof_call_t0() {
+    if prof_on() {
+        PROF_CALL_T0.with(|c| c.set(Some(Instant::now())));
+    }
+}
+
+/// Fim da chamada ao kernel de CPU. `kern` = 8 bytes (u64 LE) com o tempo de
+/// cálculo medido dentro do kernel (ns); in/out = tamanhos devolvidos pelo ABI.
+fn prof_call_end(kern: &[u8], back_in: usize, back_out: usize) {
+    if !prof_on() {
+        return;
+    }
+    let us = PROF_CALL_T0.with(|c| c.take()).map(|t| t.elapsed().as_micros() as u64).unwrap_or(0);
+    let ns = if kern.len() == 8 {
+        u64::from_le_bytes([kern[0], kern[1], kern[2], kern[3], kern[4], kern[5], kern[6], kern[7]])
+    } else {
+        0
+    };
+    prof_acc(|a| { a.call_us += us; a.kcomp_ns += ns; a.abi_back_in += back_in as u64; a.abi_back_out += back_out as u64; });
+}
+
+fn prof_add_up(us: u64) { prof_acc(|a| a.up_us += us); }
+fn prof_add_sync(us: u64) { prof_acc(|a| a.sync_us += us); }
+fn prof_add_down(us: u64) { prof_acc(|a| a.down_us += us); }
+
+/// disp: 1 CPU, 2 GPU, 3 rede, 4 split na GPU. net = bytes, serializa, connect, write, ack, rota.
+fn prof_step_push(req: u32, step: u32, ktype: u8, disp: u64, t_start: u64, dur_us: u64, in_elems: usize, out_elems: usize, net: [u64; 6]) {
+    if !prof_on() {
+        return;
+    }
+    let a = PROF_ACC.with(|c| c.get());
+    let row = [req as u64, step as u64, ktype as u64, disp, t_start, dur_us, in_elems as u64, out_elems as u64,
+        a.w_us, a.w_elems, a.call_us, a.kcomp_ns, a.abi_back_in, a.abi_back_out, a.up_us, a.sync_us, a.down_us,
+        net[0], net[1], net[2], net[3], net[4], net[5], 0, 0];
+    PROF_STEP.with(|v| v.borrow_mut().push(row));
+}
+
+/// Download feito depois de registrar o passo (saída final ou próximo passo na CPU).
+fn prof_last_down(us: u64) {
+    if !prof_on() {
+        return;
+    }
+    PROF_STEP.with(|v| {
+        if let Some(r) = v.borrow_mut().last_mut() {
+            r[16] += us;
+            r[5] += us;
+        }
+    });
+}
+
+/// Liga o último passo registrado às marcas da GPU de antes e depois dele (índice+1; 0 = sem marca).
+fn prof_ts_attach(before: u32, after: u32) {
+    if !prof_on() {
+        return;
+    }
+    PROF_STEP.with(|v| {
+        if let Some(r) = v.borrow_mut().last_mut() {
+            r[23] = before as u64;
+            r[24] = after as u64;
+        }
+    });
+}
+
+fn prof_req_push(req: u32, model: u32, t_hdr: u64, t_read: u64, t_dec: u64, bytes_in: u64, t_steps_end: u64, rep: [u64; 4], fin: bool) {
+    if !prof_on() {
+        return;
+    }
+    let port: u64 = PROF_PORT.with(|p| p.borrow().parse().unwrap_or(0));
+    let row = [req as u64, model as u64, port, PROF_T_CONN.with(|c| c.get()), t_hdr, t_read, t_dec, bytes_in, t_steps_end,
+        rep[0], rep[1], rep[2], rep[3], fin as u64, prof_now()];
+    PROF_REQ.with(|v| v.borrow_mut().push(row));
+}
+
+fn prof_write(path: &str, hdr: &str, rows: &[Vec<u64>]) {
+    if rows.is_empty() {
+        return;
+    }
+    let new = std::fs::metadata(path).map(|m| m.len() == 0).unwrap_or(true);
+    let mut out = String::with_capacity(rows.len() * 160 + hdr.len() + 1);
+    if new {
+        out.push_str(hdr);
+        out.push('\n');
+    }
+    for r in rows {
+        for (i, x) in r.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&x.to_string());
+        }
+        out.push('\n');
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = f.write_all(out.as_bytes());
+    }
+}
+
+fn prof_flush() {
+    let req: Vec<[u64; 15]> = PROF_REQ.with(|v| std::mem::take(&mut *v.borrow_mut()));
+    let mut st: Vec<[u64; 25]> = PROF_STEP.with(|v| std::mem::take(&mut *v.borrow_mut()));
+    // marcas da GPU -> duração na GPU de cada passo e intervalo desde o passo anterior (ns)
+    let ts: Vec<u64> = PROF_TS_HOOK.with(|h| h.get()).map(|f| f()).unwrap_or_default();
+    let mut prev_after: u64 = 0;
+    for r in st.iter_mut() {
+        let (b, a) = (r[23] as usize, r[24] as usize);
+        r[23] = 0;
+        r[24] = 0;
+        if b > 0 && a > 0 && b <= ts.len() && a <= ts.len() {
+            let (tb, ta) = (ts[b - 1], ts[a - 1]);
+            r[23] = ta.saturating_sub(tb);
+            if prev_after > 0 {
+                r[24] = tb.saturating_sub(prev_after);
+            }
+            prev_after = ta;
+        }
+    }
+    if req.is_empty() && st.is_empty() {
+        return;
+    }
+    let port = PROF_PORT.with(|p| p.borrow().clone());
+    prof_write(&format!("prof_req_{}.csv", port), PROF_REQ_HDR, &req.iter().map(|r| r.to_vec()).collect::<Vec<_>>());
+    prof_write(&format!("prof_step_{}.csv", port), PROF_STEP_HDR, &st.iter().map(|r| r.to_vec()).collect::<Vec<_>>());
+}
+"""
+
+# GPU: marcas de tempo da própria GPU (timestamp queries) antes e depois de
+# cada passo, só com a medição detalhada ligada. Cada marca é uma passada de
+# computação vazia que só grava o relógio da GPU; nada espera a GPU durante a
+# requisição. As marcas são lidas uma vez, na gravação do log (depois de
+# responder). Valores em ticks do relógio da GPU (1 tick = 1 ns na NVIDIA/Vulkan).
+GPU_LANE_HELPERS = _lane_sub(GPU_LANE_HELPERS,
+    "            let desc = webgpu::GpuDeviceDescriptor {\n                required_features: None,",
+    "            // 07/12: marcas de tempo da GPU para a medição detalhada, se o adaptador tiver\n"
+    "            let ts_ok = adapter.features().has(\"timestamp-query\");\n"
+    "            GPU_TS_OK.with(|c| c.set(ts_ok));\n"
+    "            eprintln!(\"[GPU4C] timestamp-query: {}\", ts_ok);\n"
+    "            let desc = webgpu::GpuDeviceDescriptor {\n"
+    "                required_features: if ts_ok { Some(vec![webgpu::GpuFeatureName::TimestampQuery]) } else { None },")
+GPU_LANE_HELPERS += """
+const GPU_TS_CAP: u32 = 4096;
+
+thread_local! {
+    static GPU_TS_OK: std::cell::Cell<bool> = std::cell::Cell::new(false);
+    static GPU_TS_N: std::cell::Cell<u32> = std::cell::Cell::new(0);
+    // (conjunto de marcas, buffer de resolução, buffer de leitura)
+    static GPU_TS: RefCell<Option<(webgpu::GpuQuerySet, webgpu::GpuBuffer, webgpu::GpuBuffer)>> = RefCell::new(None);
+}
+
+/// Grava o relógio da GPU na fila (passada vazia). Devolve índice+1 (0 = sem marca).
+fn gpu_ts_mark(dev: &webgpu::GpuDevice) -> u32 {
+    if !prof_on() || !GPU_TS_OK.with(|c| c.get()) {
+        return 0;
+    }
+    let i = GPU_TS_N.with(|c| c.get());
+    if i >= GPU_TS_CAP {
+        return 0;
+    }
+    let ok = GPU_TS.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.is_none() {
+            let qs = match dev.create_query_set(&webgpu::GpuQuerySetDescriptor {
+                type_: webgpu::GpuQueryType::Timestamp,
+                count: GPU_TS_CAP,
+                label: Some("prof".to_string()),
+            }) {
+                Ok(q) => q,
+                Err(_) => {
+                    GPU_TS_OK.with(|c| c.set(false));
+                    return false;
+                }
+            };
+            let res = dev.create_buffer(&webgpu::GpuBufferDescriptor {
+                label: Some("prof-resolve".to_string()),
+                size: (GPU_TS_CAP as u64) * 8,
+                usage: webgpu::GpuBufferUsage::QUERY_RESOLVE | webgpu::GpuBufferUsage::COPY_SRC,
+                mapped_at_creation: None,
+            });
+            let stg = dev.create_buffer(&webgpu::GpuBufferDescriptor {
+                label: Some("prof-read".to_string()),
+                size: (GPU_TS_CAP as u64) * 8,
+                usage: webgpu::GpuBufferUsage::MAP_READ | webgpu::GpuBufferUsage::COPY_DST,
+                mapped_at_creation: None,
+            });
+            *t = Some((qs, res, stg));
+            PROF_TS_HOOK.with(|h| h.set(Some(gpu_ts_read)));
+        }
+        let (qs, _, _) = t.as_ref().unwrap();
+        let enc = dev.create_command_encoder(None);
+        {
+            let pass = enc.begin_compute_pass(Some(&webgpu::GpuComputePassDescriptor {
+                timestamp_writes: Some(webgpu::GpuComputePassTimestampWrites {
+                    query_set: qs,
+                    beginning_of_pass_write_index: Some(i),
+                    end_of_pass_write_index: None,
+                }),
+                label: None,
+            }));
+            pass.end();
+        }
+        dev.queue().submit(&[&enc.finish(None)]);
+        true
+    });
+    if !ok {
+        return 0;
+    }
+    GPU_TS_N.with(|c| c.set(i + 1));
+    i + 1
+}
+
+/// Lê as marcas desta conexão (resolve + cópia + map) e zera o contador.
+fn gpu_ts_read() -> Vec<u64> {
+    let n = GPU_TS_N.with(|c| c.replace(0));
+    if n == 0 {
+        return Vec::new();
+    }
+    let dev = group_device();
+    GPU_TS.with(|t| {
+        let t = t.borrow();
+        let Some((qs, res, stg)) = t.as_ref() else { return Vec::new() };
+        let bytes = (n as u64) * 8;
+        let enc = dev.create_command_encoder(None);
+        enc.resolve_query_set(qs, 0, n, res, 0);
+        enc.copy_buffer_to_buffer(res, Some(0), stg, Some(0), Some(bytes));
+        dev.queue().submit(&[&enc.finish(None)]);
+        match sync_io::map_and_read_sync(stg, webgpu::GpuMapMode::READ, Some(0), Some(bytes)) {
+            Ok(b) => b.chunks_exact(8).map(|c| u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])).collect(),
+            Err(_) => Vec::new(),
+        }
+    })
+}
+"""
+GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
+    "                    None => gpu_upload(&dev, &current_input),\n",
+    "                    None => {\n"
+    "                        let prof_tu = Instant::now();\n"
+    "                        let t = gpu_upload(&dev, &current_input);\n"
+    "                        prof_add_up(prof_tu.elapsed().as_micros() as u64);\n"
+    "                        t\n"
+    "                    }\n")
+GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
+    "                let out: Option<GpuT> = match current_node.kernel_type {\n",
+    "                let prof_ts_b = gpu_ts_mark(&dev); // 07/12\n"
+    "                let out: Option<GpuT> = match current_node.kernel_type {\n")
+GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
+    "                let lane_us = t_step.elapsed().as_micros() as u64; // [T]\n",
+    "                let prof_ts_a = gpu_ts_mark(&dev); // 07/12\n"
+    "                let lane_us = t_step.elapsed().as_micros() as u64; // [T]\n"
+    "                prof_step_push(request_id, current_step, current_node.kernel_type, 2, prof_t_start, lane_us, in_len, out.as_ref().map(|o| o.len).unwrap_or(0), [0u64; 6]);\n"
+    "                prof_ts_attach(prof_ts_b, prof_ts_a);\n")
+GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
+    "                    final_output = gpu_download(&dev, &out);\n",
+    "                    let prof_td = Instant::now();\n"
+    "                    final_output = gpu_download(&dev, &out);\n"
+    "                    prof_last_down(prof_td.elapsed().as_micros() as u64);\n")
+GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
+    "                    let host = gpu_download(&dev, &out);\n",
+    "                    let prof_td = Instant::now();\n"
+    "                    let host = gpu_download(&dev, &out);\n"
+    "                    prof_last_down(prof_td.elapsed().as_micros() as u64);\n")
+GPU_LANE_BLOCK = _lane_sub(GPU_LANE_BLOCK,
+    "                current_input = gpu_download(&group_device(), &t);\n",
+    "                let prof_td = Instant::now();\n"
+    "                current_input = gpu_download(&group_device(), &t);\n"
+    "                prof_add_down(prof_td.elapsed().as_micros() as u64);\n")
+# Split na GPU (13): espera, mede e registra no próprio braço
+LANE_EXTRA_CODE[13] = _lane_sub(LANE_EXTRA_CODE[13],
+    "                    {\n                        let log_linha = serde_json::json!({\n                            \"request\": request_id,\n                            \"kernel_id\": 13u8,",
+    "                    let prof_ts_a = gpu_ts_mark(&dev);\n"
+    "                    prof_step_push(request_id, current_step, 13, 4, prof_t_start, t_step.elapsed().as_micros() as u64, inp.len, outs.iter().map(|o| o.len).sum::<usize>(), [0u64; 6]);\n"
+    "                    prof_ts_attach(prof_ts_b, prof_ts_a);\n"
+    "                    {\n                        let log_linha = serde_json::json!({\n                            \"request\": request_id,\n                            \"kernel_id\": 13u8,")
+
+# CPU: cronometra a chamada ao kernel e lê o tempo de cálculo que ele devolve
+# em `kernels` (8 bytes). Só nos braços de CPU do catálogo.
+def _prof_cpu_arm(code):
+    code = code.replace("let res = bindings::planner::", "prof_call_t0();\n                    let res = bindings::planner::")
+    code = code.replace("computed_output = res.output;",
+                        "prof_call_end(&res.kernels, res.input.len(), res.output.len());\n                    computed_output = res.output;")
+    return code
+
+for _k, _m in KERNELS.items():
+    if "rust_match_variants" in _m:
+        if "cpu" in _m["rust_match_variants"]:
+            _m["rust_match_variants"]["cpu"] = _prof_cpu_arm(_m["rust_match_variants"]["cpu"])
+    elif "rust_match" in _m:
+        _m["rust_match"] = _prof_cpu_arm(_m["rust_match"])
 
 def generate_local_kernels_const(active_kernel_ids):
     # Conhecido em build time: quais kernel_type estão embutidos NESTE wasm.
@@ -1300,12 +1797,21 @@ def generate_lib_rs(active_kernel_ids, variant_map):
         _j = lane_helpers.index("fn gpu_join_put(")
         lane_helpers = lane_helpers[:_i] + lane_helpers[_j:]
     lane_block = (GPU_LANE_BLOCK.replace("@@LANE_ARMS@@", lane_arms)) if lane_ids else ""
+    # 08/12: perfil da placa -> todos os kernels GPU deste grupo
+    _gpu_mods = {1: "convworld", 2: "bnworld", 4: "maxpoolworld", 6: "gapworld", 8: "gemmworld",
+                 23: "convbnworld", 24: "convbnreluworld", 25: "convbnsiluworld"}
+    _calls = [f"    bindings::planner::{_gpu_mods[k]}::plan::set_device_profile(&perfil);\n"
+              for k in sorted(_gpu_mods) if k in active_kernel_ids and variant_map.get(k) == "gpu"]
+    if 100 in _lane_extras:
+        _calls.append("    bindings::planner::opsgpuworld::plan::set_device_profile(&perfil);\n")
+    lane_helpers = lane_helpers.replace("@@PERFIL_CALLS@@", "".join(_calls) or "    let _ = perfil;\n")
+    gpu_boot = "        gpu_boot_perfil(); // 08/12: perfil da placa\n" if lane_ids else ""
     # Só declara o estado de controle do Gemm GPU se ele de fato estiver
     # presente neste nó — evita código morto/não-usado nos outros casos.
     gemm_gpu_state = ""
     # 09/11 (4a): conjunto de (tipo:weight-id) já enviados aos kernels GPU de
     # Conv/BN/ConvBN/ConvBNReLU neste processo (o gemm tem o seu próprio).
-    if any(variant_map.get(k) == "gpu" for k in (1, 2, 8, 23, 24) if k in active_kernel_ids):
+    if any(variant_map.get(k) == "gpu" for k in (1, 2, 8, 23, 24, 25) if k in active_kernel_ids):
         gemm_gpu_state += (
             "thread_local! {\n"
             "    static GPU_W_LOADED: RefCell<std::collections::HashSet<String>> = RefCell::new(std::collections::HashSet::new());\n"
@@ -1357,6 +1863,9 @@ thread_local! {{
 }}
 
 fn log_push(line: String) {{
+    if LOG_OFF.with(|c| c.get()) {{
+        return; // 07/12: arquivo log_off
+    }}
     let line = match serde_json::from_str::<serde_json::Value>(&line) {{
         Ok(serde_json::Value::Object(mut o)) => {{
             let mid = TRACE_MID.with(|c| c.get());
@@ -1373,6 +1882,7 @@ fn log_push(line: String) {{
 }}
 
 fn flush_logs() {{
+    prof_flush(); // 07/12
     let lines: Vec<String> = LOG_BUF.with(|b| std::mem::take(&mut *b.borrow_mut()));
     if lines.is_empty() {{
         return;
@@ -1388,18 +1898,18 @@ fn flush_logs() {{
     }}
 }}
 
-// 05/11 (otimização B1): formato na rede. Metadados em msgpack + tensor como
-// floats crus (little-endian; wasm32 e x86_64 são little-endian). Antes o
-// tensor ia dentro do msgpack, 5 bytes por float, codificado um a um.
-//   payload = "WOF1" | u32 BE tamanho_meta | meta (msgpack, input vazio) | f32 LE...
-// O enquadramento externo (u32 BE com o tamanho do payload) não muda.
-// Mensagens sem o "WOF1" (versão antiga) continuam sendo aceitas.
-const WIRE_MAGIC: &[u8; 4] = b"WOF1";
+// 08/12: quadro binário WOF2, sem msgpack. Tudo little-endian:
+//   "WOF2" | request u32 | model_id u32 | passo atual u32 | passo de origem u32
+//   | tamanho reply_to u16 | tamanho kernels u16 | reply_to | kernels | tensor f32...
+// O enquadramento externo (u32 BE com o tamanho do payload) não muda. O campo
+// `output` do record não vai mais no quadro (ninguém o lia; a saída é o tensor).
+const WIRE_MAGIC: &[u8; 4] = b"WOF2";
+const WIRE_HDR: usize = 24;
 
-// 10/11 (4c): espelho do Data só para o serde (mesmos campos e ordem — os
-// bytes na rede não mudam). O grupo agora importa wasi:webgpu, cujos tipos
-// têm recursos e não podem derivar Serialize, então o additional_derives saiu.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+// Record com os mesmos campos do `data` dos .wit, para grupos sem kernel de CPU
+// (aí não existe Data gerado pelos bindings). Sem serde desde 08/12.
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
 struct WireMeta {{
     input: Vec<f32>,
     output: Vec<f32>,
@@ -1411,40 +1921,46 @@ struct WireMeta {{
     model_id: u32,
 }}
 
-fn to_wire(m: &WitData) -> WireMeta {{
-    WireMeta {{ input: m.input.clone(), output: m.output.clone(), reply_to: m.reply_to.clone(), kernels: m.kernels.clone(),
-        current_kernel: m.current_kernel, request: m.request, from_step: m.from_step, model_id: m.model_id }}
-}}
-
-fn from_wire(w: WireMeta) -> WitData {{
-    WitData {{ input: w.input, output: w.output, reply_to: w.reply_to, kernels: w.kernels,
-        current_kernel: w.current_kernel, request: w.request, from_step: w.from_step, model_id: w.model_id }}
-}}
-
 fn encode_frame(meta: &WitData, tensor: &[f32]) -> Vec<u8> {{
-    let meta_bytes = rmp_serde::to_vec(&to_wire(meta)).expect("Erro ao serializar metadados");
+    let rt = meta.reply_to.as_bytes();
     let raw: &[u8] = unsafe {{ std::slice::from_raw_parts(tensor.as_ptr() as *const u8, tensor.len() * 4) }};
-    let mut out = Vec::with_capacity(8 + meta_bytes.len() + raw.len());
+    let mut out = Vec::with_capacity(WIRE_HDR + rt.len() + meta.kernels.len() + raw.len());
     out.extend_from_slice(WIRE_MAGIC);
-    out.extend_from_slice(&(meta_bytes.len() as u32).to_be_bytes());
-    out.extend_from_slice(&meta_bytes);
+    out.extend_from_slice(&meta.request.to_le_bytes());
+    out.extend_from_slice(&meta.model_id.to_le_bytes());
+    out.extend_from_slice(&meta.current_kernel.to_le_bytes());
+    out.extend_from_slice(&meta.from_step.to_le_bytes());
+    out.extend_from_slice(&(rt.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(meta.kernels.len() as u16).to_le_bytes());
+    out.extend_from_slice(rt);
+    out.extend_from_slice(&meta.kernels);
     out.extend_from_slice(raw);
     out
 }}
 
+fn rd_u32(b: &[u8], o: usize) -> u32 {{
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
+}}
+
 fn decode_frame(buf: &[u8]) -> WitData {{
-    if buf.len() >= 8 && &buf[0..4] == WIRE_MAGIC {{
-        let meta_len = u32::from_be_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
-        let mut meta: WitData = from_wire(rmp_serde::from_slice(&buf[8..8 + meta_len]).expect("Falha ao desserializar metadados"));
-        let raw = &buf[8 + meta_len..];
-        assert!(raw.len() % 4 == 0, "tensor com {{}} bytes, não é múltiplo de 4", raw.len());
-        let n = raw.len() / 4;
-        let mut v = vec![0.0f32; n];
-        unsafe {{ std::ptr::copy_nonoverlapping(raw.as_ptr(), v.as_mut_ptr() as *mut u8, n * 4) }};
-        meta.input = v;
-        meta
-    }} else {{
-        from_wire(rmp_serde::from_slice(buf).expect("Failed to deserialize MessagePack response"))
+    assert!(buf.len() >= WIRE_HDR && &buf[0..4] == WIRE_MAGIC, "quadro sem o cabeçalho WOF2");
+    let rl = u16::from_le_bytes([buf[20], buf[21]]) as usize;
+    let kl = u16::from_le_bytes([buf[22], buf[23]]) as usize;
+    let p = WIRE_HDR + rl + kl;
+    let raw = &buf[p..];
+    assert!(raw.len() % 4 == 0, "tensor com {{}} bytes, não é múltiplo de 4", raw.len());
+    let n = raw.len() / 4;
+    let mut v = vec![0.0f32; n];
+    unsafe {{ std::ptr::copy_nonoverlapping(raw.as_ptr(), v.as_mut_ptr() as *mut u8, n * 4) }};
+    WitData {{
+        input: v,
+        output: vec![],
+        reply_to: String::from_utf8_lossy(&buf[WIRE_HDR..WIRE_HDR + rl]).into_owned(),
+        kernels: buf[WIRE_HDR + rl..p].to_vec(),
+        current_kernel: rd_u32(buf, 12),
+        request: rd_u32(buf, 4),
+        from_step: rd_u32(buf, 16),
+        model_id: rd_u32(buf, 8),
     }}
 }}
 
@@ -1470,6 +1986,7 @@ type WitData = {wit_data_ty};
 
 {lane_const}
 {lane_helpers}
+{PROF_HELPERS}
 
 thread_local! {{
     // Cache de pesos/bias já lidos do disco, chaveado pelo path do arquivo.
@@ -1479,7 +1996,18 @@ thread_local! {{
     static WEIGHTS_CACHE: RefCell<HashMap<String, Arc<Vec<f32>>>> = RefCell::new(HashMap::new());
 }}
 
+// 07/12: com o perfil ligado, soma o tempo e o tamanho dos pesos lidos no passo.
 fn load_weights_file_cached(path: &str) -> Arc<Vec<f32>> {{
+    if !prof_on() {{
+        return load_weights_file_cached_inner(path);
+    }}
+    let t = Instant::now();
+    let v = load_weights_file_cached_inner(path);
+    prof_w(t.elapsed().as_micros() as u64, v.len() as u64);
+    v
+}}
+
+fn load_weights_file_cached_inner(path: &str) -> Arc<Vec<f32>> {{
     if path.is_empty() {{
         return Arc::new(Vec::new());
     }}
@@ -1933,6 +2461,7 @@ fn handle_client(
     pending_joins: &mut HashMap<u32, JoinState>,
 ) -> std::io::Result<()> {{
     let _log_guard = LogFlushGuard;
+    prof_conn_begin(); // 07/12
     let fresh_routing = reload_routing();
     let routing: &RoutingTable = fresh_routing.as_deref().unwrap_or(routing);
     let mut len_buf = [0u8; 4];
@@ -1946,6 +2475,7 @@ fn handle_client(
             return Err(e);
         }}
 
+        let prof_t_hdr = prof_now(); // 07/12
         let len = u32::from_be_bytes(len_buf) as usize;
         vprintln!("Recebendo payload de {{}} bytes...", len);
 
@@ -1953,12 +2483,15 @@ fn handle_client(
         stream.read_exact(&mut buffer)?;
         let _ = stream.shutdown(Shutdown::Both);
         let net_in_us = start_receive.elapsed().as_micros() as u64; // [T]
+        let prof_t_read = prof_now(); // 07/12
+        let prof_bytes_in = (len + 4) as u64;
 
         let t_de = Instant::now(); // [T]
         let mut input_img: WitData = decode_frame(&buffer);
         TRACE_MID.with(|c| c.set(input_img.model_id)); // 01/12
         TRACE_MISS.with(|c| c.set(false));
         let deserialize_us = t_de.elapsed().as_micros() as u64; // [T]
+        let prof_t_dec = prof_now(); // 07/12
 
         // Seleciona o grafo do modelo pedido por esta request (antes: um
         // único grafo fixo pra qualquer model_id — ver claude/project-state.md).
@@ -2021,6 +2554,8 @@ fn handle_client(
             // (que separam weights_load de kernel_call). Decompor exigiria
             // reescrever os 9 rust_match do catálogo KERNELS individualmente.
             let t_step = Instant::now(); // [T]
+            let prof_t_start = prof_now(); // 07/12
+            prof_step_begin();
 
             // 09/11: rota por camada primeiro. Se o passo é de outro nó, vai
             // pro braço de rede mesmo que o kernel exista aqui (tipo 0 não
@@ -2132,6 +2667,7 @@ fn handle_client(
                         }});
                         log_push(log_linha.to_string());
                     }} // [T]
+                    prof_step_push(request_id, current_step, current_node.kernel_type, 3, prof_t_start, step_total_us, input_len, 0, [sent_bytes as u64, serialize_us, connect_us, write_us, ack_wait_us, t_route.elapsed().as_micros() as u64]); // 07/12
 
                     continue;
                 }},
@@ -2140,6 +2676,7 @@ fn handle_client(
             let step_total_us = t_step.elapsed().as_micros() as u64; // [T]
             let output_len = computed_output.len(); // [T]
             let is_local = LOCAL_KERNELS.contains(&current_node.kernel_type); // [T]
+            prof_step_push(request_id, current_step, current_node.kernel_type, 1, prof_t_start, step_total_us, input_len, output_len, [0u64; 6]); // 07/12
 
             {{
                 let log_linha = serde_json::json!({{
@@ -2181,6 +2718,7 @@ fn handle_client(
             }}
         }}
 
+        let prof_t_steps_end = prof_now(); // 07/12
         // Ramo(s) ainda esperando o par: guarda para a próxima conexão desta request.
         let leftover = JoinState {{
             add_branches,
@@ -2198,6 +2736,7 @@ fn handle_client(
 
         // Só devolve pro cliente se a rede terminou DENTRO deste nó. Se tudo
         // que restava foi despachado por rede, quem responde é o nó remoto.
+        let mut prof_rep = [0u64; 4]; // 07/12: bytes, serializa, connect, write
         if reached_final {{
             let final_data = WitData {{
                 input: vec![],
@@ -2210,14 +2749,22 @@ fn handle_client(
                 model_id: input_img.model_id,
             }};
 
+            let prof_tc = Instant::now();
             let mut next_stream = TcpStream::connect(&reply_to)?;
+            prof_rep[2] = prof_tc.elapsed().as_micros() as u64;
+            let prof_ts = Instant::now();
             let response_payload = encode_frame(&final_data, &final_output);
+            prof_rep[1] = prof_ts.elapsed().as_micros() as u64;
             let resp_len = response_payload.len() as u32;
+            prof_rep[0] = resp_len as u64 + 4;
+            let prof_tw = Instant::now();
             next_stream.write_all(&resp_len.to_be_bytes())?;
             next_stream.write_all(&response_payload)?;
             next_stream.flush()?;
+            prof_rep[3] = prof_tw.elapsed().as_micros() as u64;
         }}
 
+        prof_req_push(request_id, input_img.model_id, prof_t_hdr, prof_t_read, prof_t_dec, prof_bytes_in, prof_t_steps_end, prof_rep, reached_final); // 07/12
         break;
     }}
 
@@ -2246,7 +2793,8 @@ impl bindings::exports::wasi::cli::run::Guest for Component {{
         let routing: RoutingTable = read_json_file("routing_table.json").unwrap_or_else(|e| panic!("Erro ao ler routing_table.json: {{}}", e));
         // A2: um arquivo de log por grupo (porta).
         LOG_PATH.with(|p| *p.borrow_mut() = format!("receiver_logs_{{}}.jsonl", port));
-
+        PROF_PORT.with(|p| *p.borrow_mut() = port.to_string()); // 07/12
+{gpu_boot}
         println!("Listening on {{}}", bind_addr);
 
         let mut init = 0;
@@ -2294,7 +2842,7 @@ def main():
         if k not in kernel_ids:
             print(f"[ERRO] --gpu contém {k}, que não está em --kernels.")
             sys.exit(1)
-        if "gpu" not in KERNELS[k]["variants"]:
+        if "gpu" not in KERNELS[k]["variants"] and k not in (10, 11, 12, 17):
             supported = [kid for kid, meta in KERNELS.items() if "gpu" in meta["variants"]]
             print(f"[ERRO] Kernel {k} ({KERNELS[k]['name']}) não tem variante GPU. "
                   f"Kernels com GPU disponível: {supported}")

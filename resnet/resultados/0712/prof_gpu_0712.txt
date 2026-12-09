@@ -1,0 +1,90 @@
+
+=== r18f-gpu-semmed: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 23.56 (23.19–24.28) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== r50f-gpu-semmed: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 72.18 (71.04–73.45) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== vggf-gpu-semmed: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 170.10 (167.84–171.88) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== yolo-gpu-semmed: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 65.98 (63.91–68.33) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== r18f-gpu-med: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 25.06 (24.40–26.49) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== r50f-gpu-med: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 74.36 (73.38–75.75) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== vggf-gpu-med: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 170.94 (169.30–172.98) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== yolo-gpu-med: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 74.49 (73.63–77.95) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+tabelas em prof_gpu_0712/

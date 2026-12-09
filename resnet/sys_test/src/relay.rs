@@ -34,6 +34,77 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
+// ===== 07/12: perfil da caixa de entrada =====
+// Com o arquivo `prof_on` no diretório do sys (conferido no máximo a cada
+// 500 ms), cada quadro gera uma linha em prof_relay.csv: chegada do primeiro
+// byte, fim da leitura, entrada e saída da fila, conexão com o grupo, fim da
+// escrita e ack. Linhas montadas e gravadas por uma thread à parte, com buffer.
+mod prof {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    static ON: AtomicBool = AtomicBool::new(false);
+    static LAST_MS: AtomicU64 = AtomicU64::new(0);
+    static TX: OnceLock<Mutex<Sender<String>>> = OnceLock::new();
+
+    pub fn now_us() -> u64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_micros() as u64).unwrap_or(0)
+    }
+
+    pub fn on() -> bool {
+        let ms = now_us() / 1000;
+        if ms.saturating_sub(LAST_MS.load(Ordering::Relaxed)) > 500 {
+            LAST_MS.store(ms, Ordering::Relaxed);
+            ON.store(std::path::Path::new("prof_on").exists(), Ordering::Relaxed);
+        }
+        ON.load(Ordering::Relaxed)
+    }
+
+    pub fn line(l: String) {
+        let tx = TX.get_or_init(|| {
+            let (tx, rx) = channel::<String>();
+            std::thread::spawn(move || {
+                let path = "prof_relay.csv";
+                let new = std::fs::metadata(path).map(|m| m.len() == 0).unwrap_or(true);
+                let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+                let mut w = std::io::BufWriter::with_capacity(1 << 20, f);
+                if new {
+                    let _ = writeln!(w, "port,req,step,bytes,t_first,t_read,t_enq,t_deq,t_conn,t_written,t_acked");
+                }
+                loop {
+                    match rx.recv_timeout(Duration::from_millis(200)) {
+                        Ok(l) => {
+                            let _ = w.write_all(l.as_bytes());
+                            let _ = w.write_all(b"\n");
+                        }
+                        Err(RecvTimeoutError::Timeout) => {
+                            let _ = w.flush();
+                        }
+                        Err(RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+            });
+            Mutex::new(tx)
+        });
+        if let Ok(t) = tx.lock() {
+            let _ = t.send(l);
+        }
+    }
+
+    /// request e passo do quadro (08/12: binário WOF2, little-endian):
+    /// msg = u32 BE tamanho | "WOF2" | request u32 | model_id u32 | passo u32 | ...
+    pub fn req_step(msg: &[u8]) -> (u32, u32) {
+        if msg.len() < 20 || &msg[4..8] != b"WOF2" {
+            return (0, 0);
+        }
+        let u = |o: usize| u32::from_le_bytes([msg[o], msg[o + 1], msg[o + 2], msg[o + 3]]);
+        (u(8), u(16))
+    }
+}
+
 pub struct Relay {
     stop: Arc<AtomicBool>,
     pending: Arc<AtomicUsize>,
@@ -69,10 +140,11 @@ fn quickack(_s: &TcpStream) {}
 /// já com o prefixo, prontos para reenviar sem mexer. `pending` sobe assim
 /// que o tamanho chega (há um quadro a caminho) — uma conexão persistente
 /// parada, esperando o próximo quadro, não conta como pendente.
-fn read_frame(s: &mut TcpStream, pending: &AtomicUsize) -> io::Result<Vec<u8>> {
+fn read_frame(s: &mut TcpStream, pending: &AtomicUsize) -> io::Result<(Vec<u8>, u64)> {
     let mut len_buf = [0u8; 4];
     quickack(s);
     s.read_exact(&mut len_buf)?;
+    let t_first = prof::now_us(); // 07/12
     pending.fetch_add(1, Ordering::SeqCst);
     quickack(s);
     let len = u32::from_be_bytes(len_buf) as usize;
@@ -90,15 +162,17 @@ fn read_frame(s: &mut TcpStream, pending: &AtomicUsize) -> io::Result<Vec<u8>> {
         quickack(s);
         off = end;
     }
-    Ok(msg)
+    Ok((msg, t_first))
 }
 
 /// Entrega um quadro ao grupo e espera o ack dele (o grupo fecha a conexão
 /// depois de ler tudo), igual a como os grupos fazem entre si.
-fn deliver(inner_addr: &str, msg: &[u8]) -> io::Result<()> {
+fn deliver(inner_addr: &str, msg: &[u8]) -> io::Result<(u64, u64)> {
     let mut s = TcpStream::connect(inner_addr)?;
+    let t_conn = prof::now_us(); // 07/12
     s.write_all(msg)?;
     s.flush()?;
+    let t_written = prof::now_us();
     let mut ack = [0u8; 64];
     loop {
         match s.read(&mut ack) {
@@ -108,7 +182,7 @@ fn deliver(inner_addr: &str, msg: &[u8]) -> io::Result<()> {
             Err(_) => break, // reset depois do shutdown do grupo também conta como entregue
         }
     }
-    Ok(())
+    Ok((t_conn, t_written))
 }
 
 impl Relay {
@@ -119,7 +193,7 @@ impl Relay {
         let pending = Arc::new(AtomicUsize::new(0));
         let cap: usize = std::env::var("WASMORCH_RELAY_QUEUE").ok()
             .and_then(|v| v.parse().ok()).filter(|&n| n > 0).unwrap_or(256);
-        let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(cap);
+        let (tx, rx) = mpsc::sync_channel::<(Vec<u8>, [u64; 3])>(cap); // 07/12: + (primeiro byte, lido, enfileirado)
 
         // Entrega: uma thread, ordem de chegada.
         {
@@ -127,11 +201,20 @@ impl Relay {
             let pending = pending.clone();
             let label = label.clone();
             std::thread::spawn(move || {
-                for msg in rx {
+                for (msg, tq) in rx {
+                    let t_deq = prof::now_us(); // 07/12
                     let mut tries = 0u32;
                     loop {
                         match deliver(&inner_addr, &msg) {
-                            Ok(()) => break,
+                            Ok((t_conn, t_written)) => {
+                                let t_acked = prof::now_us();
+                                if prof::on() {
+                                    let (req, step) = prof::req_step(&msg);
+                                    prof::line(format!("{},{},{},{},{},{},{},{},{},{},{}", public_port, req, step, msg.len(),
+                                        tq[0], tq[1], tq[2], t_deq, t_conn, t_written, t_acked));
+                                }
+                                break;
+                            }
                             Err(e) => {
                                 if stop.load(Ordering::SeqCst) {
                                     break;
@@ -171,10 +254,11 @@ impl Relay {
                         // Vários quadros por conexão, até o outro lado fechar.
                         loop {
                             match read_frame(&mut s, &pending) {
-                                Ok(msg) => {
+                                Ok((msg, t_first)) => {
                                     // Guarda (bloqueia se a fila estiver cheia) e só
                                     // então confirma: o ack significa "está aqui".
-                                    if tx.send(msg).is_err() {
+                                    let t_read = prof::now_us(); // 07/12
+                                    if tx.send((msg, [t_first, t_read, prof::now_us()])).is_err() {
                                         pending.fetch_sub(1, Ordering::SeqCst);
                                         let _ = s.shutdown(Shutdown::Both);
                                         break;

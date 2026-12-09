@@ -277,7 +277,11 @@ async fn main() -> anyhow::Result<()> {
         let gpu_global = Arc::clone(&host_state.instance);
         std::thread::spawn(move || {
             loop {
-                let _ = gpu_global.poll_all_devices(true);
+                // 09/12: poll SEM espera. Com `true` esta thread ficava presa até a
+                // GPU esvaziar a fila, segurando a trava do dispositivo. A espera
+                // fica em map_and_read_sync (trait_impls.rs), que já faz
+                // poll_all_devices(true) quando um resultado volta à CPU.
+                let _ = gpu_global.poll_all_devices(false);
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
         });

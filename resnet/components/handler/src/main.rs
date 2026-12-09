@@ -7,38 +7,22 @@ TODO LIST
 */
 
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::io::{BufRead, BufReader, Write, Read};
 use std::net::{TcpStream, TcpListener};
 use std::collections::HashMap;
-use rmp_serde::{Deserializer, Serializer};
 use std::fs::File;
 use std::time::Instant;
 use std::env;
 
 
-#[derive(Serialize, Deserialize, Debug)]
-struct Data {
-    input: Vec<f32>,
-    output: Vec<f32>,
-    reply_to: String,
-    kernels: Vec<u8>,
-    current_kernel: u32,
-    request: u32,
-    from_step: u32, // precisa bater com o record `data` dos .wit (campo novo, from-step)
-    model_id: u32,  // precisa bater com o record `data` dos .wit (campo novo, model-id)
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-struct ClientRequest {
-    request_id: u32,
-    model_id: u32,
-    image_bytes: Vec<u8>,
-    // 05/11: porta de resposta do client (vários clients na mesma máquina, E10).
-    // Client antigo não manda o campo -> 0 -> usa a 9000 de sempre.
-    #[serde(default)]
-    reply_port: u16,
-}
+// 08/12: sem msgpack. Requisição do client = WOR2, quadro para o grupo = WOF2
+// (formatos em handle_client). O handler não converte a imagem: os bytes vão
+// direto do socket para dentro do quadro que segue para o grupo.
+const REQ_MAGIC: &[u8; 4] = b"WOR2";
+const REQ_HDR: usize = 14; // "WOR2" | request_id u32 | model_id u32 | reply_port u16
+const WIRE_MAGIC: &[u8; 4] = b"WOF2";
+const WIRE_HDR: usize = 24;
 
 #[derive(Deserialize, Debug)]
 struct RoutingTable {
@@ -111,24 +95,101 @@ fn read_json_file<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Res
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
-// 05/11 (otimização B1): mesmo formato do receiver.
-//   payload = "WOF1" | u32 BE tamanho_meta | meta (msgpack, input vazio) | f32 LE...
-const WIRE_MAGIC: &[u8; 4] = b"WOF1";
+// 08/12: cache dos JSON (models.json, grafos, routing_table). Relê só quando a
+// data de modificação ou o tamanho do arquivo mudam (o sys e o roam_ctl
+// reescrevem a routing_table nos cortes). Custo por requisição: um stat por arquivo.
+type JsonCache<T> = std::cell::RefCell<HashMap<std::path::PathBuf, (std::time::SystemTime, u64, std::rc::Rc<T>)>>;
 
-fn encode_frame(meta: &Data, tensor: &[f32]) -> Vec<u8> {
-    let meta_bytes = rmp_serde::to_vec(meta).expect("Falha ao serializar metadados");
-    let raw: &[u8] = unsafe { std::slice::from_raw_parts(tensor.as_ptr() as *const u8, tensor.len() * 4) };
-    let mut out = Vec::with_capacity(8 + meta_bytes.len() + raw.len());
-    out.extend_from_slice(WIRE_MAGIC);
-    out.extend_from_slice(&(meta_bytes.len() as u32).to_be_bytes());
-    out.extend_from_slice(&meta_bytes);
-    out.extend_from_slice(raw);
-    out
+thread_local! {
+    static C_MODELS: JsonCache<ModelsRegistry> = std::cell::RefCell::new(HashMap::new());
+    static C_GRAPHS: JsonCache<ModelGraph> = std::cell::RefCell::new(HashMap::new());
+    static C_ROUTING: JsonCache<RoutingTable> = std::cell::RefCell::new(HashMap::new());
+}
+
+fn cached_json<T: serde::de::DeserializeOwned>(
+    cache: &'static std::thread::LocalKey<JsonCache<T>>,
+    path: &std::path::Path,
+) -> Result<std::rc::Rc<T>, String> {
+    let md = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let mt = md.modified().map_err(|e| e.to_string())?;
+    let len = md.len();
+    if let Some(v) = cache.with(|c| c.borrow().get(path).filter(|(m, l, _)| *m == mt && *l == len).map(|(_, _, v)| v.clone())) {
+        return Ok(v);
+    }
+    let v = std::rc::Rc::new(read_json_file::<T>(path)?);
+    cache.with(|c| c.borrow_mut().insert(path.to_path_buf(), (mt, len, v.clone())));
+    Ok(v)
+}
+
+// ===== 07/12: gravação em segundo plano (perfil e rastreio) =====
+// As linhas vão por um canal para uma thread que grava com buffer e esvazia o
+// buffer quando a fila fica 200 ms parada. A requisição só paga o envio no canal.
+mod bg {
+    use std::io::Write;
+    use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    pub struct Writer(Mutex<Sender<String>>);
+
+    impl Writer {
+        pub fn new(path: &str, header: &str) -> Writer {
+            let (tx, rx) = channel::<String>();
+            let path = path.to_string();
+            let header = header.to_string();
+            std::thread::spawn(move || {
+                let new = std::fs::metadata(&path).map(|m| m.len() == 0).unwrap_or(true);
+                let f = match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        eprintln!("[PROF] não abriu {}: {}", path, e);
+                        return;
+                    }
+                };
+                let mut w = std::io::BufWriter::with_capacity(1 << 20, f);
+                if new && !header.is_empty() {
+                    let _ = writeln!(w, "{}", header);
+                }
+                loop {
+                    match rx.recv_timeout(Duration::from_millis(200)) {
+                        Ok(l) => {
+                            let _ = w.write_all(l.as_bytes());
+                            let _ = w.write_all(b"\n");
+                        }
+                        Err(RecvTimeoutError::Timeout) => {
+                            let _ = w.flush();
+                        }
+                        Err(RecvTimeoutError::Disconnected) => {
+                            let _ = w.flush();
+                            break;
+                        }
+                    }
+                }
+            });
+            Writer(Mutex::new(tx))
+        }
+
+        pub fn line(&self, l: String) {
+            if let Ok(t) = self.0.lock() {
+                let _ = t.send(l);
+            }
+        }
+    }
+}
+
+static PROF_W: std::sync::OnceLock<bg::Writer> = std::sync::OnceLock::new();
+static TRACE_W: std::sync::OnceLock<bg::Writer> = std::sync::OnceLock::new();
+const PROF_FLAG: &str = "../../sys_test/prof_on";
+
+fn now_us() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_micros() as u64).unwrap_or(0)
 }
 
 //fn main() -> std::io::Result<()> {
 fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     let start_total = Instant::now(); // Time counter 1 measures 
+    let prof = std::path::Path::new(PROF_FLAG).exists(); // 07/12
+    let p_accept = now_us();
 
     // 1. RECEBER O CABEÇALHO COM O TAMANHO DO PACOTE DO CLIENTE
     let mut len_buf = [0u8; 4];
@@ -140,142 +201,71 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     }
 
     let payload_len = u32::from_be_bytes(len_buf) as usize;
+    let p_in_bytes = payload_len as u64 + 4;
     vprintln!("Recebendo requisição do cliente ({} bytes)...", payload_len);
 
-
-    // 2. LER E DESSERIALIZAR O CLIENTREQUEST (MessagePack)
-    let mut buffer = vec![0u8; payload_len];
-    stream.read_exact(&mut buffer)?;
-
-    let client_req: ClientRequest = rmp_serde::from_slice(&buffer)
-        .expect("Falha ao desserializar o ClientRequest do MessagePack");
-
-    vprintln!(
-        "Demanda recebida! Request ID: {}, Modelo Solicitado: {}",
-        client_req.request_id, client_req.model_id
-    );
-
-    // 3. CONVERTER OS BYTES DA IMAGEM EM ELEMENTOS F32 (150.528 floats)
-    let start_read = Instant::now();
-
-    if client_req.image_bytes.len() % 4 != 0 {
+    // 2. CABEÇALHO WOR2 (08/12; antes ClientRequest em msgpack)
+    //   "WOR2" | request_id u32 | model_id u32 | reply_port u16 | imagem (f32 LE)
+    if payload_len < REQ_HDR {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "requisição curta demais"));
+    }
+    let mut rh = [0u8; REQ_HDR];
+    stream.read_exact(&mut rh)?;
+    let p_hdr = now_us();
+    if &rh[0..4] != REQ_MAGIC {
+        eprintln!("[ERRO] requisição sem o cabeçalho WOR2 (client antigo?) — descartada.");
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "sem WOR2"));
+    }
+    let request_id = u32::from_le_bytes([rh[4], rh[5], rh[6], rh[7]]);
+    let req_model_id = u32::from_le_bytes([rh[8], rh[9], rh[10], rh[11]]);
+    let req_reply_port = u16::from_le_bytes([rh[12], rh[13]]);
+    let img_len = payload_len - REQ_HDR;
+    if img_len % 4 != 0 {
         eprintln!("Erro: Tamanho de bytes da imagem incompatível com float32.");
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "Corrupted binary payload",
-        ));
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "Corrupted binary payload"));
     }
 
-    let data_raw: Vec<f32> = unsafe {
-        std::slice::from_raw_parts(
-            client_req.image_bytes.as_ptr() as *const f32,
-            client_req.image_bytes.len() / 4,
-        )
-        .to_vec()
-    };
+    // 3. QUADRO WOF2 MONTADO NO LUGAR: a imagem é lida do socket direto para a
+    // posição final dentro do quadro (sem converter para float, sem copiar).
+    let client_ip_only = stream.peer_addr()?.ip();
+    let reply_port = if req_reply_port == 0 { 9000 } else { req_reply_port };
+    let reply_to = format!("{}:{}", client_ip_only, reply_port);
+    let rt = reply_to.as_bytes();
+    let body = WIRE_HDR + rt.len() + img_len; // payload do quadro (sem o prefixo)
+    let mut frame = vec![0u8; 4 + body];
+    let img_off = 4 + WIRE_HDR + rt.len();
+    stream.read_exact(&mut frame[img_off..])?;
+    let p_read = now_us();
+    let p_dec = p_read; // nada a desempacotar desde 08/12
 
-    let readduration_millis = start_read.elapsed().as_micros() as f64 / 1000.0;
-    vprintln!(
-        "Payload convertido com sucesso em {} elementos f32 em {:.3}ms",
-        data_raw.len(),
-        readduration_millis
-    );
-
-    // 4. CONSULTAR O models.json PRA SABER QUAL GRAFO ABRIR PRO MODELO PEDIDO
-    // (antes abria "resnet18DFG.json" fixo, ignorando client_req.model_id —
-    // ver claude/project-state.md, item corrigido em 27/10).
-    let models_registry: ModelsRegistry = read_json_file(std::path::Path::new(MODELS_JSON_PATH))
+    // 4. CONFIGURAÇÃO (cache; relê só se o arquivo mudou)
+    let models_registry = cached_json(&C_MODELS, std::path::Path::new(MODELS_JSON_PATH))
         .unwrap_or_else(|e| panic!("Erro ao ler/parsear {} (registro central de modelos): {}", MODELS_JSON_PATH, e));
-
     // 01/12: model_id do cliente = prioridade<<8 | modelo; o grafo é pelo modelo.
-    let model_key = (client_req.model_id & 0xFF).to_string();
+    let model_key = (req_model_id & 0xFF).to_string();
     let model_entry = match models_registry.get(&model_key) {
         Some(entry) => entry,
         None => {
-            eprintln!(
-                "[ERRO] model_id {} não encontrado em {} — requisição {} descartada.",
-                client_req.model_id, MODELS_JSON_PATH, client_req.request_id
-            );
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!(
-                    "model_id {} não cadastrado em models.json",
-                    client_req.model_id
-                ),
-            ));
+            eprintln!("[ERRO] model_id {} não encontrado em {} — requisição {} descartada.", req_model_id, MODELS_JSON_PATH, request_id);
+            return Err(std::io::Error::new(std::io::ErrorKind::NotFound, format!("model_id {} não cadastrado em models.json", req_model_id)));
         }
     };
-
-    // dfg_path no models.json é relativo a resnet/ (onde o arquivo mora); o
-    // handler roda com cwd em resnet/components/handler/, dois níveis
-    // abaixo — por isso o prefixo "../../" na frente.
+    // dfg_path no models.json é relativo a resnet/; o handler roda em resnet/components/handler/.
     let graph_path = std::path::Path::new("../../").join(&model_entry.dfg_path);
-
-    vprintln!(
-        "Modelo '{}' (id {}) -> grafo em {}",
-        model_entry.name,
-        client_req.model_id,
-        graph_path.display()
-    );
-
-    let graph: ModelGraph = read_json_file(&graph_path).unwrap_or_else(|e| {
-        panic!(
-            "Erro ao ler/parsear o grafo '{}' do modelo '{}': {}",
-            graph_path.display(),
-            model_entry.name,
-            e
-        )
+    let graph = cached_json(&C_GRAPHS, &graph_path).unwrap_or_else(|e| {
+        panic!("Erro ao ler/parsear o grafo '{}' do modelo '{}': {}", graph_path.display(), model_entry.name, e)
     });
-
-    let first_step_node = graph.steps.first()
-        .expect("Erro: Grafo do modelo está vazio sem steps");
-
+    let first_step_node = graph.steps.first().expect("Erro: Grafo do modelo está vazio sem steps");
     let first_step = first_step_node.step;
     let first_kernel_type = first_step_node.kernel_type;
-
-    // 5. MONTAR A STRUCT DATA UNIVERSAL
-    //let client_ip = stream.peer_addr()?.to_string();
-    let client_ip_only = stream.peer_addr()?.ip();
-    let reply_port = if client_req.reply_port == 0 { 9000 } else { client_req.reply_port };
-    let reply_to_address = format!("{}:{}", client_ip_only, reply_port);
-
-    let data = Data {
-        input: vec![], // B1: o tensor vai cru no frame, fora do msgpack
-        output: vec![],
-        reply_to: reply_to_address,
-        kernels: vec![], // A rota agora é guiada pelos steps no model_graph.json
-        current_kernel: first_step, // Carrega o step inicial (ex: 1)
-        request: client_req.request_id,
-        from_step: 0, // handler é a origem da requisição, não vem de nenhum step anterior
-        model_id: client_req.model_id, // propaga o modelo pedido pro resto do pipeline (Problema 1)
-    };
-
-    vprintln!(
-        "Struct Data criada com sucesso para a requisição {}! Step inicial: {}, Tipo de Kernel: {}",
-        data.request, data.current_kernel, first_kernel_type
-    );
-
-    // TODO: Consultar tabela de roteamento e despachar 'data' via MessagePack para o primeiro Kernel
-    let total_time_ms = start_total.elapsed().as_micros() as f64 / 1000.0;
-    vprintln!("Processamento da demanda concluído localmente em {:.3}ms\n", total_time_ms);
-
-    // Lê a routing_table.json VIVA do sys (resnet/sys_test/), não uma cópia
-    // local do handler — a antiga "routing_table.json" local em
-    // components/handler/ era um resíduo estático de um teste manual antigo
-    // (sempre continha {"table": {"0": "127.0.0.1:8080"}}), nunca atualizado
-    // pelo sys/orquestrador, e o "if let Some(addr) = routing.table.get(&0)"
-    // abaixo sempre achava essa entrada "0" primeiro e ignorava o
-    // first_kernel_type correto — raiz do bug em que toda requisição,
-    // pra qualquer model_id, era despachada pro mesmo endereço fixo
-    // (ver claude/project-state.md).
-    let routing: RoutingTable = read_json_file(std::path::Path::new("../../sys_test/routing_table.json"))
+    // Tabela VIVA do sys (resnet/sys_test/routing_table.json), não uma cópia local.
+    let routing = cached_json(&C_ROUTING, std::path::Path::new("../../sys_test/routing_table.json"))
         .unwrap_or_else(|e| panic!("Erro ao ler ../../sys_test/routing_table.json (tabela viva do sys): {}", e));
+    let p_json = now_us();
 
-    let target_kernel_id = first_kernel_type;
     // 12/11: a requisição inteira segue a versão do corte que vale AGORA:
-    // carimba a versão nos 16 bits altos do model_id (os grupos repassam o
-    // model_id intacto e usam essa versão do histórico em todos os saltos).
-    let model_key_s = (client_req.model_id & 0xFFFF).to_string(); // 01/12: chave de rota (prioridade|modelo)
+    // versão nos 16 bits altos do model_id (os grupos repassam intacto).
+    let model_key_s = (req_model_id & 0xFFFF).to_string(); // 01/12: chave de rota (prioridade|modelo)
     let route_ver: u32 = routing.route_version.get(&model_key_s).copied().unwrap_or(0) & 0xFFFF;
     let ranges_now: Option<&Vec<StepRange>> = if route_ver > 0 {
         routing.step_routes_hist.get(&model_key_s).and_then(|h| h.get(&route_ver.to_string()))
@@ -286,12 +276,12 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     let step_dest = ranges_now
         .and_then(|rs| rs.iter().find(|r| r.de <= first_step && first_step <= r.ate))
         .map(|r| r.no.clone());
-    let mut data = data;
-    data.model_id = (client_req.model_id & 0xFFFF) | (route_ver << 16);
-    // 01/12: rastreio da admissão (versão carimbada em cada requisição).
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("handler_trace.csv") {
+    let wire_model_id = (req_model_id & 0xFFFF) | (route_ver << 16);
+    // 01/12: rastreio da admissão (versão carimbada em cada requisição), pela thread de gravação.
+    {
         let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-        let _ = writeln!(f, "{},{},{},{},{}", ts, data.request, client_req.model_id & 0xFFFF, route_ver, data.model_id);
+        TRACE_W.get_or_init(|| bg::Writer::new("handler_trace.csv", ""))
+            .line(format!("{},{},{},{},{}", ts, request_id, req_model_id & 0xFFFF, route_ver, wire_model_id));
     }
     let target_address = match step_dest {
         Some(d) => d,
@@ -299,35 +289,45 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
             .cloned()
             .unwrap_or_else(|| panic!("Tipo de Kernel {} não encontrado na routing_table.json do sys", first_kernel_type)),
     };
+    vprintln!("Despachando demanda {} (passo {}) para {}...", request_id, first_step, target_address);
 
-    vprintln!("Despachando demanda para o Kernel Tipo {} em {}...", target_kernel_id, target_address);
-
+    // 5. CABEÇALHO WOF2 (little-endian), escrito na frente da imagem:
+    //   prefixo u32 BE | "WOF2" | request | model_id | passo atual | passo de origem (0)
+    //   | tamanho reply_to u16 | tamanho kernels u16 (0) | reply_to | imagem
     let start_serialize = Instant::now();
-    let serialized_data = encode_frame(&data, &data_raw);
+    frame[0..4].copy_from_slice(&(body as u32).to_be_bytes());
+    frame[4..8].copy_from_slice(WIRE_MAGIC);
+    frame[8..12].copy_from_slice(&request_id.to_le_bytes());
+    frame[12..16].copy_from_slice(&wire_model_id.to_le_bytes());
+    frame[16..20].copy_from_slice(&first_step.to_le_bytes());
+    frame[20..24].copy_from_slice(&0u32.to_le_bytes());
+    frame[24..26].copy_from_slice(&(rt.len() as u16).to_le_bytes());
+    frame[26..28].copy_from_slice(&0u16.to_le_bytes());
+    frame[28..28 + rt.len()].copy_from_slice(rt);
     let serialize_ms = start_serialize.elapsed().as_micros() as f64 / 1000.0;
+    let p_ser = now_us();
 
     let start_send = Instant::now();
-    let mut target_stream = TcpStream::connect(target_address)?;
-
-    let payload_len = serialized_data.len() as u32;
-    target_stream.write_all(&payload_len.to_be_bytes())?;
-    target_stream.write_all(&serialized_data)?;
+    let mut target_stream = TcpStream::connect(&target_address)?;
+    let _ = target_stream.set_nodelay(true);
+    let p_conn = now_us();
+    target_stream.write_all(&frame)?; // prefixo + quadro numa escrita só
     target_stream.flush()?;
+    let p_written = now_us();
 
-    // 🤝 AGUARDA O ACK DO RECEIVER (Mesmo mecanismo de segurança)
+    // AGUARDA O ACK DA CAIXA DE ENTRADA
     let mut ack_buf = [0u8; 1];
     let _ = target_stream.read(&mut ack_buf);
-
+    let p_ack = now_us();
+    if prof {
+        PROF_W.get_or_init(|| bg::Writer::new("../../sys_test/prof_handler.csv",
+            "req,model,in_bytes,out_bytes,t_accept,t_hdr,t_read,t_dec,t_json,t_ser,t_conn,t_written,t_ack"))
+            .line(format!("{},{},{},{},{},{},{},{},{},{},{},{},{}", request_id, req_model_id, p_in_bytes,
+                frame.len(), p_accept, p_hdr, p_read, p_dec, p_json, p_ser, p_conn, p_written, p_ack));
+    }
     let send_ms = start_send.elapsed().as_micros() as f64 / 1000.0;
     let total_time_ms = start_total.elapsed().as_micros() as f64 / 1000.0;
-
-    vprintln!(
-        "Data despachado com sucesso! ({} bytes | Serialização: {:.3}ms | Envio: {:.3}ms | Total Handler: {:.3}ms)\n",
-        payload_len, serialize_ms, send_ms, total_time_ms
-    );
-
-
-
+    vprintln!("Despachado ({} bytes | cabeçalho {:.3} ms | envio {:.3} ms | total {:.3} ms)", frame.len(), serialize_ms, send_ms, total_time_ms);
     Ok(())
 }
 

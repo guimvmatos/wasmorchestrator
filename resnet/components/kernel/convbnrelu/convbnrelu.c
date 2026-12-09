@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -31,6 +32,7 @@ void exports_planner_convbnreluworld_plan_convbnrelu(
     convbnreluworld_list_f32_t *var,
     exports_planner_convbnreluworld_plan_data_t *img,
     exports_planner_convbnreluworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     float *input_flat  = img->input.ptr;
     float *kernel_flat = weights->ptr;
@@ -114,4 +116,5 @@ void exports_planner_convbnreluworld_plan_convbnrelu(
     convbnreluworld_list_f32_free(beta);
     convbnreluworld_list_f32_free(mean);
     convbnreluworld_list_f32_free(var);
+    PROF_END(ret); // 07/12
 }

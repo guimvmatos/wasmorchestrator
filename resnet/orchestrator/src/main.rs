@@ -230,7 +230,7 @@ fn main() -> std::io::Result<()> {
                     let len = u32::from_be_bytes(len_buf) as usize;
                     let mut buffer = vec![0u8; len];
                     if stream.read_exact(&mut buffer).is_ok() {
-                        if let Ok(metrics) = rmp_serde::from_slice::<SystemMetrics>(&buffer) {
+                        if let Ok(metrics) = serde_json::from_slice::<SystemMetrics>(&buffer) {
                             // ATUALIZA O AGORA:
                             nodes_health.insert(ip.clone(), NodeStatus {
                                 metrics: metrics.clone(),
@@ -274,7 +274,7 @@ fn main() -> std::io::Result<()> {
                 let target = format!("{}:9999", ip);
                 match TcpStream::connect(&target) {
                     Ok(mut stream) => {
-                        let payload = rmp_serde::to_vec(&routing_table).expect("Erro ao serializar");
+                        let payload = serde_json::to_vec(&routing_table).expect("Erro ao serializar");
                         let _ = stream.write_all(&(payload.len() as u32).to_be_bytes());
                         let _ = stream.write_all(&payload);
                         println!("Tabela sincronizada com o SYS em {}", target);

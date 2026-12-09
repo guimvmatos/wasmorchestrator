@@ -31,3 +31,10 @@ testes_ROAM_v1/_arquivo_pre_v1/**
 !testes_ROAM_v1/_arquivo_pre_v1/README.md
 testes_ROAM_v1/**/*.jsonl.gz
 organiza_e_limpa_0712.log
+resnet/components/kernel/_arquivo_*/
+resnet/sys_test/kernel_*.wasm
+resnet/sys_test/prof_*.csv
+resnet/sys_test/prof_on
+resnet/sys_test/log_off
+resnet/sys_test/routing_table.json.anterior
+resnet/components/client/output_received.bin

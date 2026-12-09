@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -21,6 +22,7 @@ void exports_planner_resizeworld_plan_resize(
     float scale_w,
     exports_planner_resizeworld_plan_data_t *result_container,
     exports_planner_resizeworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     uint32_t h_out = (uint32_t)(h_in * scale_h + 0.5f);
     uint32_t w_out = (uint32_t)(w_in * scale_w + 0.5f);
@@ -72,4 +74,5 @@ void exports_planner_resizeworld_plan_resize(
     resizeworld_list_f32_free(&result_container->input);
     resizeworld_list_f32_free(&result_container->output);
     resizeworld_list_u8_free(&result_container->kernels);
+    PROF_END(ret); // 07/12
 }

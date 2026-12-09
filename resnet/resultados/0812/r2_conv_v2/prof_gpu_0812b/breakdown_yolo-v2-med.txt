@@ -1,0 +1,73 @@
+
+=== yolo-v2-med: 30 requisições com perfil completo
+e2e no client: 35.89 (34.77–38.37) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.48 (0.43–0.51) ms    1.3%
+   client→handler (conexão + envio)                          1.13 (1.05–1.28) ms    3.2%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.01) ms    0.0%
+   handler serializa                                         0.01 (0.00–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.16 (0.13–0.20) ms    0.4%
+   caixa de entrada lê o quadro                              1.22 (1.13–1.38) ms    3.4%
+   fila da caixa de entrada                                  0.02 (0.01–0.04) ms    0.1%
+   grupo aceita a conexão                                    0.23 (0.19–0.27) ms    0.6%
+   grupo lê o quadro                                         1.45 (1.34–2.40) ms    4.0%
+   grupo decodifica                                          0.61 (0.59–0.81) ms    1.7%
+   passos do modelo                                       29.24 (28.20–30.71) ms   81.5%
+   grupo responde ao client                                  0.82 (0.80–1.02) ms    2.3%
+   resposta chega ao client                               -0.03 (-0.04–-0.02) ms   -0.1%
+   client decodifica                                         0.31 (0.30–0.36) ms    0.9%
+
+2) Dentro dos passos (soma por requisição)
+   gpu (CPU): preparo + envio do comando                  20.82 (20.41–22.20) ms   58.0%
+   entre passos (fila, rota, log)                            4.69 (4.39–5.89) ms   13.1%
+   gpu (CPU): upload                                         1.95 (1.93–2.09) ms    5.4%
+   gpu (CPU): download (inclui esperar a GPU terminar)          1.28 (0.99–1.72) ms    3.6%
+
+3) Por tipo de operador (soma por requisição; ms)
+   conv       gpu   passos 102  total     8.83   upload 1.95  preparo + envio do comando 6.88
+   silu       gpu   passos  87  total     5.65   preparo + envio do comando 5.65
+   concat     gpu   passos  58  total     4.40   download (inclui esperar a GPU terminar) 1.28  preparo + envio do comando 3.09
+   add        gpu   passos  43  total     1.79   preparo + envio do comando 1.79
+   split      gpu   passos  11  total     1.03   preparo + envio do comando 1.03
+   matmul     gpu   passos   8  total     0.30   preparo + envio do comando 0.30
+   reshape    gpu   passos  12  total     0.26   preparo + envio do comando 0.26
+   transpose  gpu   passos   4  total     0.18   preparo + envio do comando 0.18
+   mul        gpu   passos   3  total     0.14   preparo + envio do comando 0.14
+   maxpool    gpu   passos   3  total     0.14   preparo + envio do comando 0.14
+   sub        gpu   passos   3  total     0.12   preparo + envio do comando 0.12
+   softmax    gpu   passos   2  total     0.10   preparo + envio do comando 0.10
+   resize     gpu   passos   2  total     0.10   preparo + envio do comando 0.10
+   slice      gpu   passos   2  total     0.09   preparo + envio do comando 0.09
+   sigmoid    gpu   passos   1  total     0.04   preparo + envio do comando 0.04
+   div        gpu   passos   1  total     0.04   preparo + envio do comando 0.04
+
+5) Relógio da GPU (marcas de tempo da própria GPU; soma por requisição; ms)
+   execução na GPU                                        20.17 (18.95–21.23) ms
+   GPU parada entre passos                                   6.03 (5.04–7.32) ms
+   conv        passos 102   execução    9.380 ms
+   silu        passos  87   execução    3.219 ms
+   concat      passos  58   execução    2.260 ms
+   add         passos  43   execução    1.066 ms
+   split       passos  11   execução    0.741 ms
+   softmax     passos   2   execução    0.555 ms
+   matmul      passos   8   execução    0.459 ms
+   transpose   passos   4   execução    0.179 ms
+   reshape     passos  12   execução    0.137 ms
+   maxpool     passos   3   execução    0.137 ms
+   mul         passos   3   execução    0.126 ms
+   resize      passos   2   execução    0.099 ms
+   sub         passos   3   execução    0.098 ms
+   slice       passos   2   execução    0.073 ms
+   sigmoid     passos   1   execução    0.052 ms
+   div         passos   1   execução    0.040 ms
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  4.915 MB     1.216 ms     4042.2 MB/s  (n=30)
+   caixa de entrada → grupo                             4.915 MB     1.048 ms     4688.3 MB/s  (n=30)
+   grupo → client (write)                               2.822 MB     0.549 ms     5136.4 MB/s  (n=30)
+   client → handler                                     4.915 MB     1.132 ms     4342.1 MB/s  (n=30)
+   handler → caixa de entrada (connect+write+ack)       4.915 MB     1.415 ms     3473.7 MB/s  (n=30)
+   GPU upload                                           4.915 MB     1.947 ms     2524.5 MB/s  (n=30)
+   GPU download                                         2.822 MB     1.278 ms     2209.6 MB/s  (n=30)

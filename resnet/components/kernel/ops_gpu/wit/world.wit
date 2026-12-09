@@ -8,13 +8,22 @@ package planner:opsgpuworld;
 interface plan {
     use wasi:webgpu/webgpu@0.3.0-rc.2.{gpu-device, gpu-buffer};
 
-    // op: 0 = sigmoid, 1 = silu
+    // 08/12: perfil da placa, chamado uma vez pelo grupo ao subir (medido pelo sys,
+    // sys_test/calib_gpu.py -> perfis_gpu.json): [versão, workgroups ao mesmo tempo,
+    // workgroup p/ ponto a ponto, workgroup p/ redução]. Sem perfil: padrões portáveis.
+    set-device-profile: func(profile: list<u32>);
+
+    // op: 0 = sigmoid, 1 = silu, 2 = relu (08/12)
     unary-r: func(dev: borrow<gpu-device>, op: u32, n: u32, input: borrow<gpu-buffer>) -> gpu-buffer;
-    // out[i] = a[i] (op) b[i % len-b], len(out) = len-a. op: 0 add, 1 sub, 2 mul, 3 div
+    // out[i] = a[i] (op) b[i % len-b], len(out) = len-a. op: 0 add, 1 sub, 2 mul, 3 div, 4 add+relu (08/12)
     binop-r: func(dev: borrow<gpu-device>, op: u32, len-a: u32, len-b: u32, a: borrow<gpu-buffer>, b: borrow<gpu-buffer>) -> gpu-buffer;
     // dst[dst-off + o*dst-stride + j] = src[src-off + o*src-stride + j], o < outer, j < chunk
     // (Concat e Split; escreve num buffer que já existe)
     copy-strided: func(dev: borrow<gpu-device>, outer: u32, chunk: u32, src-stride: u32, src-off: u32, dst-stride: u32, dst-off: u32, src: borrow<gpu-buffer>, dst: borrow<gpu-buffer>);
+    // 09/12: Concat inteiro numa chamada (uma cópia por entrada, um envio só).
+    // Até 4 entradas, na ordem do eixo; axis-lens[i] = tamanho da entrada i no
+    // eixo (len(axis-lens) = número de entradas; as posições sem entrada repetem s0).
+    concat-r: func(dev: borrow<gpu-device>, outer: u32, inner: u32, axis-lens: list<u32>, s0: borrow<gpu-buffer>, s1: borrow<gpu-buffer>, s2: borrow<gpu-buffer>, s3: borrow<gpu-buffer>) -> gpu-buffer;
     transpose-r: func(dev: borrow<gpu-device>, shape: list<u32>, perm: list<u32>, input: borrow<gpu-buffer>) -> gpu-buffer;
     // devolve (buffer, número de elementos da saída)
     slice-r: func(dev: borrow<gpu-device>, shape: list<u32>, starts: list<s32>, ends: list<s32>, axes: list<u32>, steps: list<s32>, input: borrow<gpu-buffer>) -> tuple<gpu-buffer, u32>;

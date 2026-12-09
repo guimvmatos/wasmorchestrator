@@ -43,15 +43,17 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 
-# 24 kernels CPU (C) — 22 originais + convbn (23) e convbnrelu (24), 09/11 — wit-bindgen c + wasi-sdk clang, mesma receita de
+# 26 kernels CPU (C) — 22 originais + convbn (23) e convbnrelu (24), 09/11; + convbnsilu (25) e addrelu (26), 08/12 — wit-bindgen c + wasi-sdk clang, mesma receita de
 # components/Compilation_resnet.md, pra cada um.
 CPU_KERNELS=(
   add
+  addrelu
   bn
   concat
   conv
   convbn
   convbnrelu
+  convbnsilu
   div
   dropout
   flatten
@@ -72,23 +74,21 @@ CPU_KERNELS=(
   transpose
 )
 
-# 14 kernels GPU (Rust — 9 originais + convbn_gpu e convbnrelu_gpu, 09/11; + relu_gpu e add_gpu, 10/11 (4c); + ops_gpu, 10/11 (4c parte 2) + wit_bindgen::generate! macro) — só precisa recompilar,
+# 9 kernels GPU (Rust — 08/12: limpeza, ver lista; 9 originais + convbn_gpu e convbnrelu_gpu, 09/11; + relu_gpu e add_gpu, 10/11 (4c); + ops_gpu, 10/11 (4c parte 2) + wit_bindgen::generate! macro) — só precisa recompilar,
 # os bindings são regerados automaticamente pela macro no build.
 GPU_KERNELS=(
-  bn_gpu
+  # 08/12: 9 crates GPU. Código comum (helpers, perfil da placa, conv) em
+  # gpu_common/ (fonte única, include!). relu/add vêm do ops_gpu; os crates
+  # relu_gpu, add_gpu, sigmoid_gpu, silu_gpu, mul_gpu e matmul_gpu foram aposentados.
   conv_gpu
   convbn_gpu
   convbnrelu_gpu
-  add_gpu
-  relu_gpu
+  convbnsilu_gpu
+  bn_gpu
+  maxpool_gpu
   gap_gpu
   gemm_gpu
-  matmul_gpu
   ops_gpu
-  maxpool_gpu
-  mul_gpu
-  sigmoid_gpu
-  silu_gpu
 )
 
 FAILED=()
@@ -146,7 +146,7 @@ done
 
 echo ""
 if [ ${#FAILED[@]} -eq 0 ]; then
-  echo "=== Tudo rebuildado com sucesso (24 CPU + 14 GPU) ==="
+  echo "=== Tudo rebuildado com sucesso (26 CPU + 9 GPU) ==="
 else
   echo "=== Falharam: ${FAILED[*]} ==="
   echo "Corrija e rode de novo só pra esses (o script é idempotente por kernel)."

@@ -1,0 +1,11 @@
+
+=== r50f-v4-semmed: 0 requisições com perfil completo (30 sem handler/grupo)
+e2e no client: 9.40 (9.22–10.70) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)

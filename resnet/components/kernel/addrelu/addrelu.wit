@@ -1,0 +1,25 @@
+package planner:addreluworld;
+
+interface plan {
+
+    record data {
+        input: list<f32>,
+        output: list<f32>,
+        reply-to: string,
+        kernels: list<u8>,
+        current-kernel: u32,
+        request: u32,
+        from-step: u32,
+    model-id: u32
+    }
+  
+    // 08/12: out = max(0, a + b) (kernel_type 26)
+    addrelu: func(a: list<f32>, b: list<f32>, result-container: data) -> data;
+    
+}
+
+world addreluworld {
+
+    export plan;
+
+}

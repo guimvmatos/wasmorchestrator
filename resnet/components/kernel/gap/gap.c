@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -8,6 +9,7 @@ void exports_planner_gapworld_plan_gap(
     gapworld_list_f32_t *a, 
     exports_planner_gapworld_plan_data_t *result_container, 
     exports_planner_gapworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     // 31/10: antes era fixo em 512 canais (só servia ResNet18/34). O mapa
     // final das ResNets com entrada 224x224 é sempre 7x7; o número de canais
@@ -24,7 +26,7 @@ void exports_planner_gapworld_plan_gap(
         // Fallback defensivo
         ret->output.ptr = NULL;
         ret->output.len = 0;
-        return;
+        { PROF_END(ret); return; }
     }
 
     const float *input_ptr = a->ptr;
@@ -63,4 +65,5 @@ void exports_planner_gapworld_plan_gap(
     // (cabi_realloc -> abort). Não liberado aqui: a vira ret->input; kernels e reply_to vão no retorno.
     gapworld_list_f32_free(&result_container->input);
     gapworld_list_f32_free(&result_container->output);
+    PROF_END(ret); // 07/12
 }

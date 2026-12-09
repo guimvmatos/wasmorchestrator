@@ -23,7 +23,7 @@
 "planner:softmaxworld" = { path = "../../../kernel/softmax/" }
 "planner:convbnworld" = { path = "../../../kernel/convbn_gpu/wit" }
 "planner:convbnreluworld" = { path = "../../../kernel/convbnrelu_gpu/wit" }
-"planner:relugpuworld" = { path = "../../../kernel/relu_gpu/wit" }
-"planner:addgpuworld" = { path = "../../../kernel/add_gpu/wit" }
+"planner:convbnsiluworld" = { path = "../../../kernel/convbnsilu_gpu/wit" }
+"planner:addreluworld" = { path = "../../../kernel/addrelu/" }
 "planner:opsgpuworld" = { path = "../../../kernel/ops_gpu/wit" }
 "wasi-gfx-runtime:wasi-webgpu" = { path = "../../../../../wasi-gfx-runtime/crates/wasi-webgpu-wasmtime/wit/" }

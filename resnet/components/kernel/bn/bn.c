@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -17,6 +18,7 @@ void exports_planner_bnworld_plan_bn(
     bnworld_list_f32_t *var, 
     exports_planner_bnworld_plan_data_t *img, 
     exports_planner_bnworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     // 1. Extração dos ponteiros lineares flat gerados pelo wit-bindgen
     float *input_flat  = img->input.ptr;
@@ -61,4 +63,5 @@ for (int b = 0; b < B; b++) {
     bnworld_list_f32_free(beta);
     bnworld_list_f32_free(mean);
     bnworld_list_f32_free(var);
+    PROF_END(ret); // 07/12
 }

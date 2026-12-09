@@ -23,59 +23,57 @@
 //      tinha chegado a 205 MB). output_received.bin continua sendo gravado
 //      com a saída crua da última repetição (usado pelo check_correctness.py).
 //
-// O formato das mensagens na rede (ClientRequest / Data via MessagePack,
-// prefixo de 4 bytes big-endian) NÃO mudou: handler e kernels não precisam
-// ser recompilados.
+// 08/12: formato na rede sem msgpack (WOR2 na ida, WOF2 na volta; ver decode_frame).
 
-use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-#[derive(Serialize, Deserialize, Debug)]
+// 08/12: sem msgpack. Resposta = quadro binário WOF2 (little-endian):
+//   "WOF2" | request u32 | model_id u32 | passo atual u32 | passo de origem u32
+//   | tamanho reply_to u16 | tamanho kernels u16 | reply_to | kernels | tensor f32...
+// Requisição = WOR2 (little-endian):
+//   "WOR2" | request_id u32 | model_id u32 | reply_port u16 | bytes da imagem (f32 LE)
+#[derive(Debug)]
 struct Data {
     input: Vec<f32>,
-    output: Vec<f32>,
-    reply_to: String,
     kernels: Vec<u8>,
-    current_kernel: u32,
+    #[allow(dead_code)]
     request: u32,
-    from_step: u32, // precisa bater com o record `data` dos .wit (campo from-step)
-    model_id: u32,  // precisa bater com o record `data` dos .wit (campo model-id)
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-struct ClientRequest {
-    request_id: u32,
+    #[allow(dead_code)]
     model_id: u32,
-    // 05/11 (otimização B1): bytes como "bin" do msgpack (antes: array de
-    // inteiros, ~1,5 byte por byte da imagem). O handler aceita os dois.
-    #[serde(with = "serde_bytes")]
-    image_bytes: Vec<u8>,
-    // 05/11: porta onde este client espera a resposta (a do --listen). Antes o
-    // handler respondia sempre na 9000, o que impedia vários clients na mesma
-    // máquina (teste E10). Handler antigo ignora o campo.
-    reply_port: u16,
 }
 
-// 05/11 (otimização B1): resposta no formato novo do receiver.
-//   payload = "WOF1" | u32 BE tamanho_meta | meta (msgpack, input vazio) | f32 LE...
-// Sem o "WOF1", cai no formato antigo (msgpack inteiro).
-const WIRE_MAGIC: &[u8; 4] = b"WOF1";
+const RESP_MAGIC: &[u8; 4] = b"WOF2";
+const REQ_MAGIC: &[u8; 4] = b"WOR2";
+const RESP_HDR: usize = 24;
 
 fn decode_frame(buf: &[u8]) -> Data {
-    if buf.len() >= 8 && &buf[0..4] == WIRE_MAGIC {
-        let meta_len = u32::from_be_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
-        let mut meta: Data = rmp_serde::from_slice(&buf[8..8 + meta_len]).expect("Falha ao desserializar metadados");
-        let raw = &buf[8 + meta_len..];
-        assert!(raw.len() % 4 == 0, "tensor com {} bytes, não é múltiplo de 4", raw.len());
-        meta.input = raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
-        meta
-    } else {
-        rmp_serde::from_slice(buf).expect("Falha ao desserializar Data da pipeline")
-    }
+    assert!(buf.len() >= RESP_HDR && &buf[0..4] == RESP_MAGIC, "resposta sem o cabeçalho WOF2");
+    let u = |o: usize| u32::from_le_bytes([buf[o], buf[o + 1], buf[o + 2], buf[o + 3]]);
+    let rl = u16::from_le_bytes([buf[20], buf[21]]) as usize;
+    let kl = u16::from_le_bytes([buf[22], buf[23]]) as usize;
+    let raw = &buf[RESP_HDR + rl + kl..];
+    assert!(raw.len() % 4 == 0, "tensor com {} bytes, não é múltiplo de 4", raw.len());
+    let n = raw.len() / 4;
+    let mut v = vec![0.0f32; n];
+    unsafe { std::ptr::copy_nonoverlapping(raw.as_ptr(), v.as_mut_ptr() as *mut u8, n * 4) };
+    Data { input: v, kernels: buf[RESP_HDR + rl..RESP_HDR + rl + kl].to_vec(), request: u(4), model_id: u(8) }
+}
+
+/// Requisição WOR2 já com o prefixo de 4 bytes (u32 BE) do tamanho.
+fn encode_request(request_id: u32, model_id: u32, reply_port: u16, image: &[u8]) -> Vec<u8> {
+    let payload_len = 14 + image.len();
+    let mut out = Vec::with_capacity(4 + payload_len);
+    out.extend_from_slice(&(payload_len as u32).to_be_bytes());
+    out.extend_from_slice(REQ_MAGIC);
+    out.extend_from_slice(&request_id.to_le_bytes());
+    out.extend_from_slice(&model_id.to_le_bytes());
+    out.extend_from_slice(&reply_port.to_le_bytes());
+    out.extend_from_slice(image);
+    out
 }
 
 struct Args {
@@ -98,6 +96,19 @@ struct RunTimes {
     wait_ms: f64,
     deserialize_ms: f64,
     e2e_ms: f64,
+    // 07/12: marcas absolutas (µs, relógio de parede) para o perfil por etapa
+    t0_us: u64,
+    t_ser_us: u64,
+    t_sent_us: u64,
+    t_accept_us: u64,
+    t_recv_us: u64,
+    t_dec_us: u64,
+    req_bytes: u64,
+    resp_bytes: u64,
+}
+
+fn now_us() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_micros() as u64).unwrap_or(0)
 }
 
 fn usage(prog: &str) -> ! {
@@ -218,43 +229,44 @@ fn run_once(
     image_bytes: &[u8],
 ) -> std::io::Result<(Data, RunTimes)> {
     let t0 = Instant::now();
+    let t0_us = now_us();
 
     // 1. Serialização
     let t = Instant::now();
-    let req = ClientRequest {
-        request_id,
-        model_id,
-        image_bytes: image_bytes.to_vec(),
-        reply_port: listener.local_addr()?.port(),
-    };
-    let payload = rmp_serde::to_vec(&req).expect("Falha ao serializar ClientRequest (MessagePack)");
+    // 08/12: WOR2 binário (antes: ClientRequest em msgpack)
+    let frame = encode_request(request_id, model_id, listener.local_addr()?.port(), image_bytes);
     let serialize_ms = ms(t);
+    let t_ser_us = now_us();
+    let req_bytes = frame.len() as u64;
 
     // 2. Envio
     let t = Instant::now();
     {
         let mut stream = TcpStream::connect(server)?;
         stream.set_nodelay(true)?;
-        stream.write_all(&(payload.len() as u32).to_be_bytes())?;
-        stream.write_all(&payload)?;
+        stream.write_all(&frame)?; // prefixo + WOR2 numa escrita só
         stream.flush()?;
     } // conexão de envio fechada aqui, como antes
     let send_ms = ms(t);
+    let t_sent_us = now_us();
 
     // 3. Espera pela resposta do último kernel (listener já estava aberto)
     let t = Instant::now();
     let (mut resp, _peer) = listener.accept()?;
+    let t_accept_us = now_us();
     let mut len_buf = [0u8; 4];
     resp.read_exact(&mut len_buf)?;
     let len = u32::from_be_bytes(len_buf) as usize;
     let mut buf = vec![0u8; len];
     resp.read_exact(&mut buf)?;
     let wait_ms = ms(t);
+    let t_recv_us = now_us();
 
     // 4. Desserialização
     let t = Instant::now();
     let data: Data = decode_frame(&buf);
     let deserialize_ms = ms(t);
+    let t_dec_us = now_us();
 
     let e2e_ms = ms(t0);
     Ok((
@@ -265,6 +277,14 @@ fn run_once(
             wait_ms,
             deserialize_ms,
             e2e_ms,
+            t0_us,
+            t_ser_us,
+            t_sent_us,
+            t_accept_us,
+            t_recv_us,
+            t_dec_us,
+            req_bytes,
+            resp_bytes: len as u64 + 4,
         },
     ))
 }
@@ -313,7 +333,8 @@ fn main() -> std::io::Result<()> {
                 writeln!(
                     f,
                     "timestamp_ms,label,model_id,request,rep,input_bytes,output_floats,top1,\
-                     serialize_ms,send_ms,wait_ms,deserialize_ms,e2e_ms"
+                     serialize_ms,send_ms,wait_ms,deserialize_ms,e2e_ms,\
+                     t0_us,t_ser_us,t_sent_us,t_accept_us,t_recv_us,t_dec_us,req_bytes,resp_bytes"
                 )?;
             }
             Some(f)
@@ -345,7 +366,7 @@ fn main() -> std::io::Result<()> {
             if let Some(f) = csv.as_mut() {
                 writeln!(
                     f,
-                    "{},{},{},{},{},{},{},{},{:.4},{:.4},{:.4},{:.4},{:.4}",
+                    "{},{},{},{},{},{},{},{},{:.4},{:.4},{:.4},{:.4},{:.4},{},{},{},{},{},{},{},{}",
                     now_unix_ms(),
                     args.label.replace(',', ";"),
                     args.model_id,
@@ -358,7 +379,15 @@ fn main() -> std::io::Result<()> {
                     rt.send_ms,
                     rt.wait_ms,
                     rt.deserialize_ms,
-                    rt.e2e_ms
+                    rt.e2e_ms,
+                    rt.t0_us,
+                    rt.t_ser_us,
+                    rt.t_sent_us,
+                    rt.t_accept_us,
+                    rt.t_recv_us,
+                    rt.t_dec_us,
+                    rt.req_bytes,
+                    rt.resp_bytes
                 )?;
             }
 

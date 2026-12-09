@@ -1,0 +1,40 @@
+
+=== r50f-cpu: 10 requisições com perfil completo
+e2e no client: 6124.58 (6103.67–6169.74) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.12 (0.09–0.14) ms    0.0%
+   client→handler (conexão + envio)                          0.24 (0.18–0.29) ms    0.0%
+   handler decodifica                                        0.80 (0.64–1.09) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.08 (0.07–0.12) ms    0.0%
+   handler serializa                                         0.05 (0.04–0.05) ms    0.0%
+   grupo aceita a conexão                                    0.83 (0.72–0.99) ms    0.0%
+   grupo lê o quadro                                         0.15 (0.14–0.16) ms    0.0%
+   grupo decodifica                                          0.05 (0.05–0.06) ms    0.0%
+   passos do modelo                                 6122.05 (6100.80–6166.69) ms  100.0%
+   grupo responde ao client                                  0.33 (0.28–0.36) ms    0.0%
+   resposta chega ao client                                  0.01 (0.01–0.03) ms    0.0%
+   client decodifica                                         0.00 (0.00–0.03) ms    0.0%
+
+2) Dentro dos passos (soma por requisição)
+   cpu: cálculo no kernel                           6047.24 (6026.48–6091.23) ms   98.7%
+   cpu: cópia pelo ABI + travessia                        64.46 (63.55–65.30) ms    1.1%
+   cpu: resto do passo (monta Data, aloca saída)             7.68 (7.28–7.75) ms    0.1%
+   entre passos (fila, rota, log)                            2.17 (2.14–2.33) ms    0.0%
+   cpu: leitura de pesos (cache)                             0.03 (0.03–0.04) ms    0.0%
+
+3) Por tipo de operador (soma por requisição; ms)
+   convbnrelu cpu   passos  33  total  3484.63   leitura de pesos (cache) 0.02  cálculo no kernel 3462.29  cópia pelo ABI + travessia 21.09  resto do passo (monta Data, aloca saída) 1.12
+   convbn     cpu   passos  20  total  2596.67   leitura de pesos (cache) 0.01  cálculo no kernel 2577.74  cópia pelo ABI + travessia 16.64  resto do passo (monta Data, aloca saída) 2.22
+   add        cpu   passos  16  total    17.21   cálculo no kernel 3.01  cópia pelo ABI + travessia 12.53  resto do passo (monta Data, aloca saída) 1.67
+   relu       cpu   passos  16  total    14.75   cálculo no kernel 1.41  cópia pelo ABI + travessia 11.10  resto do passo (monta Data, aloca saída) 2.22
+   maxpool    cpu   passos   1  total     5.79   cálculo no kernel 4.21  cópia pelo ABI + travessia 1.21  resto do passo (monta Data, aloca saída) 0.38
+   gemm       cpu   passos   1  total     2.60   cálculo no kernel 0.89  cópia pelo ABI + travessia 1.71
+   gap        cpu   passos   1  total     0.19   cálculo no kernel 0.03  cópia pelo ABI + travessia 0.15  resto do passo (monta Data, aloca saída) 0.01
+   flatten    cpu   passos   1  total     0.01   cópia pelo ABI + travessia 0.01
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   grupo → client (write)                               0.004 MB     0.037 ms      109.2 MB/s  (n=10)
+   client → handler                                     0.602 MB     0.245 ms     2457.7 MB/s  (n=10)
+   handler → caixa de entrada (connect+write+ack)       0.602 MB     0.366 ms     1645.4 MB/s  (n=10)
+   ABI host↔kernel (CPU)                                3.360 MB     0.504 ms     6899.8 MB/s  (n=890)

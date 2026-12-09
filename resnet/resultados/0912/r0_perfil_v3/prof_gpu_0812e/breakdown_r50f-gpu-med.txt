@@ -1,0 +1,57 @@
+
+=== r50f-gpu-med: 30 requisições com perfil completo
+e2e no client: 12.87 (11.64–13.74) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.04 (0.04–0.06) ms    0.3%
+   client→handler (conexão + envio)                          0.19 (0.12–0.23) ms    1.5%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.01) ms    0.1%
+   handler serializa                                         0.01 (0.00–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.15 (0.08–0.18) ms    1.2%
+   caixa de entrada lê o quadro                              0.12 (0.11–0.13) ms    0.9%
+   fila da caixa de entrada                                  0.04 (0.01–0.12) ms    0.3%
+   grupo aceita a conexão                                    0.56 (0.38–0.81) ms    4.4%
+   grupo lê o quadro                                         0.13 (0.12–0.21) ms    1.0%
+   grupo decodifica                                          0.05 (0.04–0.05) ms    0.4%
+   passos do modelo                                       11.45 (10.29–12.16) ms   88.9%
+   grupo responde ao client                                  0.11 (0.09–0.19) ms    0.9%
+   resposta chega ao client                                -0.01 (-0.02–0.00) ms   -0.1%
+   client decodifica                                         0.00 (0.00–0.00) ms    0.0%
+
+2) Dentro dos passos (soma por requisição)
+   gpu (CPU): preparo + envio do comando                     8.94 (8.10–9.72) ms   69.5%
+   entre passos (fila, rota, log)                            1.24 (1.14–2.73) ms    9.6%
+   gpu (CPU): download (inclui esperar a GPU terminar)          0.63 (0.36–0.95) ms    4.9%
+   gpu (CPU): upload                                         0.25 (0.24–0.26) ms    1.9%
+
+3) Por tipo de operador (soma por requisição; ms)
+   convbnrelu gpu   passos  33  total     2.90   upload 0.25  preparo + envio do comando 2.64
+   add        gpu   passos  32  total     2.15   preparo + envio do comando 2.15
+   convbn     gpu   passos  20  total     1.88   preparo + envio do comando 1.88
+   relu       gpu   passos  16  total     1.21   preparo + envio do comando 1.21
+   gemm       gpu   passos   1  total     0.69   download (inclui esperar a GPU terminar) 0.63  preparo + envio do comando 0.06
+   maxpool    gpu   passos   1  total     0.07   preparo + envio do comando 0.07
+   gap        gpu   passos   1  total     0.06   preparo + envio do comando 0.06
+   flatten    gpu   passos   1  total     0.02   preparo + envio do comando 0.02
+
+5) Relógio da GPU (marcas de tempo da própria GPU; soma por requisição; ms)
+   execução na GPU                                           8.68 (8.30–9.49) ms
+   GPU parada entre passos                                   1.71 (1.32–2.69) ms
+   convbnrelu  passos  33   execução    4.144 ms
+   convbn      passos  20   execução    2.466 ms
+   add         passos  32   execução    0.942 ms
+   relu        passos  16   execução    0.666 ms
+   gemm        passos   1   execução    0.083 ms
+   gap         passos   1   execução    0.056 ms
+   maxpool     passos   1   execução    0.047 ms
+   flatten     passos   1   execução    0.011 ms
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  0.602 MB     0.115 ms     5236.1 MB/s  (n=30)
+   caixa de entrada → grupo                             0.602 MB     0.074 ms     8137.2 MB/s  (n=30)
+   grupo → client (write)                               0.004 MB     0.019 ms      212.7 MB/s  (n=30)
+   client → handler                                     0.602 MB     0.191 ms     3152.5 MB/s  (n=30)
+   handler → caixa de entrada (connect+write+ack)       0.602 MB     0.317 ms     1900.2 MB/s  (n=30)
+   GPU upload                                           0.602 MB     0.249 ms     2418.1 MB/s  (n=30)
+   GPU download                                         0.004 MB     0.632 ms        6.3 MB/s  (n=30)

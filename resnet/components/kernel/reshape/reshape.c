@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -12,6 +13,7 @@ void exports_planner_reshapeworld_plan_reshape(
     reshapeworld_list_f32_t *input,
     exports_planner_reshapeworld_plan_data_t *result_container,
     exports_planner_reshapeworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     size_t len = input->len;
     float *buf = (float*) malloc(len * sizeof(float));
@@ -43,4 +45,5 @@ void exports_planner_reshapeworld_plan_reshape(
     reshapeworld_list_f32_free(&result_container->input);
     reshapeworld_list_f32_free(&result_container->output);
     reshapeworld_list_u8_free(&result_container->kernels);
+    PROF_END(ret); // 07/12
 }

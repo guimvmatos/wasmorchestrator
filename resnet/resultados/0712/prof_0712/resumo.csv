@@ -1,0 +1,248 @@
+label,grupo,item,mediana,p10_ou_bytes,p90_ou_us
+r18f-gpu,etapa,client serializa,0.097,0.079,0.128
+r18f-gpu,etapa,client→handler (conexão + envio),0.166,0.143,0.231
+r18f-gpu,etapa,handler decodifica,0.618,0.596,1.077
+r18f-gpu,etapa,handler lê models.json + grafo + tabela,0.053,0.048,0.081
+r18f-gpu,etapa,handler serializa,0.0405,0.036,0.055
+r18f-gpu,etapa,grupo aceita a conexão,0.4495,0.375,0.537
+r18f-gpu,etapa,grupo lê o quadro,0.135,0.13,0.151
+r18f-gpu,etapa,grupo decodifica,0.0525,0.05,0.061
+r18f-gpu,etapa,passos do modelo,47.263999999999996,46.693,48.219
+r18f-gpu,etapa,grupo responde ao client,0.1405,0.113,0.175
+r18f-gpu,etapa,resposta chega ao client,-0.0165,-0.023,0.031
+r18f-gpu,etapa,client decodifica,0.004,0.003,0.007
+r18f-gpu,componente,gpu: execução (espera da fila),43.005999999999986,42.18099999999999,43.54599999999999
+r18f-gpu,componente,gpu: preparo + envio do comando,1.5135,1.395,2.999
+r18f-gpu,componente,"entre passos (fila, rota, log)",1.2920000000000016,0.9439999999999955,1.666000000000004
+r18f-gpu,componente,gpu: download,1.089,1.046,1.123
+r18f-gpu,componente,gpu: upload,0.2595,0.254,0.281
+r18f-gpu,tipo,convbn/gpu,13.0275,12.911,13.416999999999998
+r18f-gpu,tipo,convbnrelu/gpu,10.432499999999997,10.234999999999998,10.911
+r18f-gpu,tipo,add/gpu,8.555,8.409,8.694
+r18f-gpu,tipo,relu/gpu,8.5095,8.294,8.665999999999999
+r18f-gpu,tipo,gemm/gpu,2.128,2.062,2.18
+r18f-gpu,tipo,maxpool/gpu,1.0565,1.019,1.09
+r18f-gpu,tipo,gap/gpu,1.0539999999999998,0.996,1.107
+r18f-gpu,tipo,flatten/gpu,1.0405,1.01,1.081
+r18f-gpu,trecho_MBps,grupo → client (write),175.6086956521739,4039.0,23.0
+r18f-gpu,trecho_MBps,client → handler,3628.480270083857,602131.0,166.0
+r18f-gpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),2027.4444444444443,602151.0,297.0
+r18f-gpu,trecho_MBps,GPU upload,2320.2860706860706,602112.0,259.5
+r18f-gpu,trecho_MBps,GPU download,3.6730945821854912,4000.0,1089.0
+r50f-gpu,etapa,client serializa,0.0905,0.079,0.144
+r50f-gpu,etapa,client→handler (conexão + envio),0.189,0.14,0.242
+r50f-gpu,etapa,handler decodifica,0.6895,0.599,1.084
+r50f-gpu,etapa,handler lê models.json + grafo + tabela,0.0805,0.074,0.122
+r50f-gpu,etapa,handler serializa,0.043,0.037,0.061
+r50f-gpu,etapa,grupo aceita a conexão,0.436,0.386,0.507
+r50f-gpu,etapa,grupo lê o quadro,0.1425,0.13,0.169
+r50f-gpu,etapa,grupo decodifica,0.054,0.05,0.072
+r50f-gpu,etapa,passos do modelo,108.19200000000001,106.626,109.445
+r50f-gpu,etapa,grupo responde ao client,0.146,0.118,0.167
+r50f-gpu,etapa,resposta chega ao client,-0.015,-0.018,-0.011
+r50f-gpu,etapa,client decodifica,0.004,0.003,0.006
+r50f-gpu,componente,gpu: execução (espera da fila),99.80950000000003,98.88899999999997,100.90200000000004
+r50f-gpu,componente,gpu: preparo + envio do comando,4.221999999999998,3.038999999999997,5.413999999999998
+r50f-gpu,componente,"entre passos (fila, rota, log)",2.6259999999999977,1.9789999999999992,3.4569999999999936
+r50f-gpu,componente,gpu: download,1.063,1.028,1.12
+r50f-gpu,componente,gpu: upload,0.2615,0.251,0.281
+r50f-gpu,tipo,convbnrelu/gpu,40.3315,39.79899999999999,41.65199999999999
+r50f-gpu,tipo,convbn/gpu,25.070500000000003,24.702999999999996,25.776
+r50f-gpu,tipo,add/gpu,17.096,16.864,18.326999999999998
+r50f-gpu,tipo,relu/gpu,17.032,16.794999999999998,17.335
+r50f-gpu,tipo,gemm/gpu,2.125,2.069,2.187
+r50f-gpu,tipo,gap/gpu,1.0715,1.021,1.111
+r50f-gpu,tipo,maxpool/gpu,1.0625,1.025,1.089
+r50f-gpu,tipo,flatten/gpu,1.0415,1.003,1.091
+r50f-gpu,trecho_MBps,grupo → client (write),183.5909090909091,4039.0,22.0
+r50f-gpu,trecho_MBps,client → handler,3185.9674972004477,602131.0,189.0
+r50f-gpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),2048.1326530612246,602151.0,294.0
+r50f-gpu,trecho_MBps,GPU upload,2302.5399666578924,602112.0,261.5
+r50f-gpu,trecho_MBps,GPU download,3.762935089369708,4000.0,1063.0
+vggf-gpu,etapa,client serializa,0.0805,0.076,0.121
+vggf-gpu,etapa,client→handler (conexão + envio),0.1625,0.139,0.24
+vggf-gpu,etapa,handler decodifica,0.6265000000000001,0.606,1.079
+vggf-gpu,etapa,handler lê models.json + grafo + tabela,0.0505,0.045,0.073
+vggf-gpu,etapa,handler serializa,0.0435,0.038,0.063
+vggf-gpu,etapa,grupo aceita a conexão,0.4785,0.392,0.545
+vggf-gpu,etapa,grupo lê o quadro,0.15,0.135,0.311
+vggf-gpu,etapa,grupo decodifica,0.055,0.052,0.099
+vggf-gpu,etapa,passos do modelo,183.0235,180.096,186.017
+vggf-gpu,etapa,grupo responde ao client,0.17,0.132,0.256
+vggf-gpu,etapa,resposta chega ao client,-0.015,-0.023,0.02
+vggf-gpu,etapa,client decodifica,0.004,0.003,0.005
+vggf-gpu,componente,gpu: execução (espera da fila),177.899,175.48799999999997,180.93499999999997
+vggf-gpu,componente,gpu: preparo + envio do comando,2.0084999999999997,1.615,2.824999999999998
+vggf-gpu,componente,"entre passos (fila, rota, log)",1.4994999999999834,0.8640000000000043,2.266999999999996
+vggf-gpu,componente,gpu: download,1.086,1.048,1.124
+vggf-gpu,componente,gpu: upload,0.262,0.254,0.288
+vggf-gpu,tipo,convbnrelu/gpu,156.57999999999998,154.293,160.40300000000002
+vggf-gpu,tipo,gemm/gpu,11.7665,11.564,12.051
+vggf-gpu,tipo,maxpool/gpu,5.2524999999999995,5.078,5.496
+vggf-gpu,tipo,flatten/gpu,3.1159999999999997,2.9979999999999998,3.233
+vggf-gpu,tipo,relu/gpu,2.0999999999999996,2.043,2.303
+vggf-gpu,tipo,dropout/gpu,2.096,2.0149999999999997,2.1870000000000003
+vggf-gpu,trecho_MBps,grupo → client (write),175.6086956521739,4039.0,23.0
+vggf-gpu,trecho_MBps,client → handler,3705.456619707642,602131.0,162.5
+vggf-gpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),1958.634091774562,602151.0,307.5
+vggf-gpu,trecho_MBps,GPU upload,2298.1374045801526,602112.0,262.0
+vggf-gpu,trecho_MBps,GPU download,3.6832412523020257,4000.0,1086.0
+yolo-gpu,etapa,client serializa,1.1404999999999998,0.836,1.2
+yolo-gpu,etapa,client→handler (conexão + envio),1.1364999999999998,1.061,1.415
+yolo-gpu,etapa,handler decodifica,6.8515,6.788,7.052
+yolo-gpu,etapa,handler lê models.json + grafo + tabela,0.147,0.142,0.155
+yolo-gpu,etapa,handler serializa,1.402,1.343,1.44
+yolo-gpu,etapa,grupo aceita a conexão,1.6885,1.573,1.909
+yolo-gpu,etapa,grupo lê o quadro,1.426,1.322,2.191
+yolo-gpu,etapa,grupo decodifica,0.607,0.578,0.814
+yolo-gpu,etapa,passos do modelo,315.0405,313.391,315.919
+yolo-gpu,etapa,grupo responde ao client,0.8274999999999999,0.785,0.906
+yolo-gpu,etapa,resposta chega ao client,-0.0275,-0.034,-0.021
+yolo-gpu,etapa,client decodifica,0.259,0.249,0.313
+yolo-gpu,componente,gpu: execução (espera da fila),288.2450000000001,284.36999999999995,292.4790000000001
+yolo-gpu,componente,gpu: preparo + envio do comando,12.266999999999989,10.485999999999999,15.139999999999999
+yolo-gpu,componente,"entre passos (fila, rota, log)",10.418500000000023,8.158999999999992,12.706999999999994
+yolo-gpu,componente,gpu: upload,1.957,1.905,2.025
+yolo-gpu,componente,gpu: download,1.7559999999999998,1.709,1.892
+yolo-gpu,tipo,conv/gpu,112.90750000000001,111.46500000000003,114.715
+yolo-gpu,tipo,silu/gpu,92.35049999999998,90.95899999999999,93.38799999999999
+yolo-gpu,tipo,concat/gpu,26.1515,25.891000000000005,27.279000000000014
+yolo-gpu,tipo,add/gpu,23.252000000000002,22.992000000000004,23.768
+yolo-gpu,tipo,reshape/gpu,12.458,12.213000000000001,12.582
+yolo-gpu,tipo,split/gpu,11.616,11.384,11.859
+yolo-gpu,tipo,matmul/gpu,4.214499999999999,4.145,4.327
+yolo-gpu,tipo,transpose/gpu,4.176,4.109,4.285
+yolo-gpu,tipo,mul/gpu,3.1384999999999996,3.035,3.237
+yolo-gpu,tipo,maxpool/gpu,3.1195,3.0069999999999997,3.2
+yolo-gpu,tipo,sub/gpu,2.118,2.0309999999999997,2.154
+yolo-gpu,tipo,slice/gpu,2.1035000000000004,2.0149999999999997,2.181
+yolo-gpu,tipo,resize/gpu,2.1025,2.031,2.1799999999999997
+yolo-gpu,tipo,softmax/gpu,2.0774999999999997,2.017,2.1310000000000002
+yolo-gpu,tipo,sigmoid/gpu,1.0615,1.003,1.106
+yolo-gpu,tipo,div/gpu,1.0505,1.003,1.089
+yolo-gpu,trecho_MBps,grupo → client (write),5113.134534284205,2822441.0,552.0
+yolo-gpu,trecho_MBps,client → handler,4324.975025975494,4915219.0,1136.5
+yolo-gpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),3529.7950690954776,4915239.0,1392.5
+yolo-gpu,trecho_MBps,GPU upload,2511.599386816556,4915200.0,1957.0
+yolo-gpu,trecho_MBps,GPU download,1607.28981509858,2822400.0,1756.0
+r18f-cpu,etapa,client serializa,0.10350000000000001,0.081,0.182
+r18f-cpu,etapa,client→handler (conexão + envio),0.2385,0.173,0.289
+r18f-cpu,etapa,handler decodifica,0.643,0.607,0.799
+r18f-cpu,etapa,handler lê models.json + grafo + tabela,0.057999999999999996,0.054,0.063
+r18f-cpu,etapa,handler serializa,0.044,0.041,0.07
+r18f-cpu,etapa,grupo aceita a conexão,0.7745,0.629,1.706
+r18f-cpu,etapa,grupo lê o quadro,0.156,0.143,0.276
+r18f-cpu,etapa,grupo decodifica,0.056,0.052,0.08
+r18f-cpu,etapa,passos do modelo,1687.9155,1680.693,1718.828
+r18f-cpu,etapa,grupo responde ao client,0.322,0.278,0.385
+r18f-cpu,etapa,resposta chega ao client,-0.0185,-0.03,0.002
+r18f-cpu,etapa,client decodifica,0.005,0.004,0.009
+r18f-cpu,componente,cpu: cálculo no kernel,1669.8718065000003,1662.1571150000002,1700.9048840000007
+r18f-cpu,componente,cpu: cópia pelo ABI + travessia,16.506068000000017,16.06385500000001,17.369998999999996
+r18f-cpu,componente,"cpu: resto do passo (monta Data, aloca saída)",1.4044999999999992,1.2989999999999982,1.4739999999999984
+r18f-cpu,componente,"entre passos (fila, rota, log)",0.49299999999993815,0.4759999999998854,0.5199999999999818
+r18f-cpu,componente,cpu: leitura de pesos (cache),0.006500000000000001,0.005,0.011000000000000003
+r18f-cpu,tipo,convbnrelu/cpu,876.205,869.937,901.025
+r18f-cpu,tipo,convbn/cpu,800.4355,797.306,807.1689999999999
+r18f-cpu,tipo,maxpool/cpu,5.7379999999999995,5.7,5.859
+r18f-cpu,tipo,relu/cpu,1.8944999999999999,1.8619999999999999,1.9270000000000003
+r18f-cpu,tipo,add/cpu,1.892,1.812,2.048
+r18f-cpu,tipo,gemm/cpu,0.6515,0.625,0.692
+r18f-cpu,tipo,gap/cpu,0.0465,0.043,0.058
+r18f-cpu,tipo,flatten/cpu,0.008,0.007,0.01
+r18f-cpu,trecho_MBps,grupo → client (write),104.92678812415654,4039.0,38.5
+r18f-cpu,trecho_MBps,client → handler,2527.157348748812,602131.0,238.5
+r18f-cpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),1496.0850462962962,602151.0,402.5
+r18f-cpu,trecho_MBps,ABI host↔kernel (CPU),7032.376222924296,2292736.0,319.7410000000018
+r50f-cpu,etapa,client serializa,0.1205,0.091,0.138
+r50f-cpu,etapa,client→handler (conexão + envio),0.245,0.178,0.286
+r50f-cpu,etapa,handler decodifica,0.8005,0.636,1.087
+r50f-cpu,etapa,handler lê models.json + grafo + tabela,0.079,0.072,0.125
+r50f-cpu,etapa,handler serializa,0.0525,0.041,0.054
+r50f-cpu,etapa,grupo aceita a conexão,0.827,0.725,0.986
+r50f-cpu,etapa,grupo lê o quadro,0.15,0.14,0.159
+r50f-cpu,etapa,grupo decodifica,0.052,0.051,0.063
+r50f-cpu,etapa,passos do modelo,6122.049499999999,6100.803,6166.694
+r50f-cpu,etapa,grupo responde ao client,0.3255,0.277,0.364
+r50f-cpu,etapa,resposta chega ao client,0.013999999999999999,0.006,0.028
+r50f-cpu,etapa,client decodifica,0.004,0.003,0.025
+r50f-cpu,componente,cpu: cálculo no kernel,6047.242497500001,6026.4836490000025,6091.228514
+r50f-cpu,componente,cpu: cópia pelo ABI + travessia,64.4602285,63.54804699999994,65.30405900000005
+r50f-cpu,componente,"cpu: resto do passo (monta Data, aloca saída)",7.684499999999997,7.276999999999996,7.751000000000002
+r50f-cpu,componente,"entre passos (fila, rota, log)",2.1725000000001273,2.139999999999418,2.326000000000022
+r50f-cpu,componente,cpu: leitura de pesos (cache),0.03100000000000002,0.028000000000000018,0.037000000000000026
+r50f-cpu,tipo,convbnrelu/cpu,3484.631000000001,3465.1630000000005,3514.073999999999
+r50f-cpu,tipo,convbn/cpu,2596.6674999999996,2592.8940000000002,2613.903
+r50f-cpu,tipo,add/cpu,17.206,16.105,17.514
+r50f-cpu,tipo,relu/cpu,14.753,14.699000000000002,16.177999999999997
+r50f-cpu,tipo,maxpool/cpu,5.79,5.719,5.975
+r50f-cpu,tipo,gemm/cpu,2.598,2.574,2.622
+r50f-cpu,tipo,gap/cpu,0.191,0.184,0.201
+r50f-cpu,tipo,flatten/cpu,0.014,0.013,0.014
+r50f-cpu,trecho_MBps,grupo → client (write),109.24195906432749,4039.0,37.0
+r50f-cpu,trecho_MBps,client → handler,2457.6775510204084,602131.0,245.0
+r50f-cpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),1645.4178438106615,602151.0,366.0
+r50f-cpu,trecho_MBps,ABI host↔kernel (CPU),6899.822257842405,3359744.0,504.278999999995
+vggf-cpu,etapa,client serializa,0.084,0.079,0.102
+vggf-cpu,etapa,client→handler (conexão + envio),0.199,0.162,0.247
+vggf-cpu,etapa,handler decodifica,1.0615,0.609,1.11
+vggf-cpu,etapa,handler lê models.json + grafo + tabela,0.0645,0.047,0.079
+vggf-cpu,etapa,handler serializa,0.0485,0.039,0.055
+vggf-cpu,etapa,grupo aceita a conexão,0.6134999999999999,0.493,0.726
+vggf-cpu,etapa,grupo lê o quadro,0.149,0.143,0.157
+vggf-cpu,etapa,grupo decodifica,0.0525,0.051,0.065
+vggf-cpu,etapa,passos do modelo,16571.186,16556.722,16666.241
+vggf-cpu,etapa,grupo responde ao client,0.29800000000000004,0.231,0.346
+vggf-cpu,etapa,resposta chega ao client,0.002,-0.022,0.027
+vggf-cpu,etapa,client decodifica,0.004,0.003,0.016
+vggf-cpu,componente,cpu: cálculo no kernel,16425.483320500003,16410.64632,16520.338239000008
+vggf-cpu,componente,cpu: cópia pelo ABI + travessia,140.05803799999995,139.2290519999999,140.75068000000005
+vggf-cpu,componente,"cpu: resto do passo (monta Data, aloca saída)",5.540000000000001,5.327000000000001,5.833999999999999
+vggf-cpu,componente,"entre passos (fila, rota, log)",0.34100000000034925,0.32700000000113505,0.352999999999156
+vggf-cpu,componente,cpu: leitura de pesos (cache),0.011500000000000003,0.009000000000000001,0.014000000000000005
+vggf-cpu,tipo,convbnrelu/cpu,16394.0415,16379.594000000003,16489.411
+vggf-cpu,tipo,gemm/cpu,151.85649999999998,151.263,152.671
+vggf-cpu,tipo,maxpool/cpu,24.5355,24.427999999999997,24.931
+vggf-cpu,tipo,flatten/cpu,0.09599999999999999,0.094,0.09799999999999999
+vggf-cpu,tipo,relu/cpu,0.0305,0.03,0.033
+vggf-cpu,tipo,dropout/cpu,0.026,0.025,0.026
+vggf-cpu,trecho_MBps,grupo → client (write),109.16216216216216,4039.0,37.0
+vggf-cpu,trecho_MBps,client → handler,3025.860328282828,602131.0,199.0
+vggf-cpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),1629.6642044122818,602151.0,369.5
+vggf-cpu,trecho_MBps,ABI host↔kernel (CPU),6565.059543635022,11053056.0,1859.1749999999884
+yolo-cpu,etapa,client serializa,1.158,0.79,1.626
+yolo-cpu,etapa,client→handler (conexão + envio),1.2405,1.121,1.369
+yolo-cpu,etapa,handler decodifica,6.6795,6.627,6.806
+yolo-cpu,etapa,handler lê models.json + grafo + tabela,0.144,0.141,0.149
+yolo-cpu,etapa,handler serializa,1.335,1.321,1.378
+yolo-cpu,etapa,grupo aceita a conexão,2.274,1.982,2.425
+yolo-cpu,etapa,grupo lê o quadro,1.4255,1.32,2.289
+yolo-cpu,etapa,grupo decodifica,0.6205,0.61,0.821
+yolo-cpu,etapa,passos do modelo,3821.6305,3811.473,3826.248
+yolo-cpu,etapa,grupo responde ao client,1.0045,0.883,1.547
+yolo-cpu,etapa,resposta chega ao client,-0.026000000000000002,-0.037,0.009
+yolo-cpu,etapa,client decodifica,0.2675,0.244,0.813
+yolo-cpu,componente,cpu: cálculo no kernel,3705.489602000001,3696.9805670000005,3708.6284779999996
+yolo-cpu,componente,cpu: cópia pelo ABI + travessia,91.003942,90.60991199999997,93.89353599999993
+yolo-cpu,componente,"cpu: resto do passo (monta Data, aloca saída)",14.332499999999985,14.052999999999995,14.569999999999975
+yolo-cpu,componente,"entre passos (fila, rota, log)",9.019000000000005,8.92599999999993,9.118999999999687
+yolo-cpu,componente,cpu: leitura de pesos (cache),0.04000000000000002,0.03800000000000003,0.04900000000000003
+yolo-cpu,tipo,conv/cpu,3662.8335000000006,3653.355000000001,3664.8560000000007
+yolo-cpu,tipo,silu/cpu,80.79450000000003,80.21799999999996,82.21299999999998
+yolo-cpu,tipo,matmul/cpu,24.649,24.535,24.67
+yolo-cpu,tipo,concat/cpu,11.974,11.809000000000003,12.099000000000002
+yolo-cpu,tipo,transpose/cpu,9.239,9.190999999999999,9.719
+yolo-cpu,tipo,maxpool/cpu,5.7425,5.7219999999999995,5.757
+yolo-cpu,tipo,add/cpu,3.9835000000000003,3.9580000000000006,4.1770000000000005
+yolo-cpu,tipo,sigmoid/cpu,3.5025,3.36,3.578
+yolo-cpu,tipo,softmax/cpu,3.2575,3.215,3.3200000000000003
+yolo-cpu,tipo,resize/cpu,3.2039999999999997,3.172,3.2190000000000003
+yolo-cpu,tipo,reshape/cpu,2.4074999999999998,2.04,2.458
+yolo-cpu,tipo,slice/cpu,0.33099999999999996,0.328,0.33799999999999997
+yolo-cpu,tipo,mul/cpu,0.2745,0.272,0.292
+yolo-cpu,tipo,sub/cpu,0.1205,0.119,0.128
+yolo-cpu,tipo,div/cpu,0.0545,0.051,0.058
+yolo-cpu,trecho_MBps,grupo → client (write),4834.662161409065,2822441.0,584.0
+yolo-cpu,trecho_MBps,client → handler,3962.3664841663362,4915219.0,1240.5
+yolo-cpu,trecho_MBps,handler → caixa de entrada (connect+write+ack),3237.983002323901,4915239.0,1518.0
+yolo-cpu,trecho_MBps,ABI host↔kernel (CPU),8633.37237409181,1433600.0,167.946

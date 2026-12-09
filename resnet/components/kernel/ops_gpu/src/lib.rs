@@ -1,10 +1,8 @@
-// 10/11 (4c, parte 2): operadores leves na via residente da GPU.
-// Um componente com vários shaders (Sigmoid, SiLU, Add/Sub/Mul/Div com
-// broadcast por módulo, cópia com passo para Concat/Split, Transpose, Slice,
-// Resize nearest, Softmax e MatMul em lote). Mesmo contrato dos kernels da
-// via: device do grupo, entrada como handle de buffer na GPU, saída como
-// buffer novo; sem readback aqui. A semântica segue os kernels em C.
-
+// ops_gpu (08/12): operadores "leves" da via residente, num componente só.
+// Helpers comuns em ../../gpu_common/common.rs (fonte única); tamanho de
+// workgroup e split do MatMul vêm do perfil da placa (set-device-profile).
+// 08/12: Relu (unary op 2) e Add de resíduo (binop op 0) também vêm daqui; os
+// crates relu_gpu e add_gpu foram aposentados.
 wit_bindgen::generate!({
     world: "opsgpuworld-gpu",
     path: "wit",
@@ -12,103 +10,24 @@ wit_bindgen::generate!({
 });
 
 use exports::planner::opsgpuworld::plan::Guest;
-use std::cell::RefCell;
-use std::collections::HashMap;
 use wasi::webgpu::webgpu;
+#[allow(unused_imports)]
+use std::cell::RefCell;
+#[allow(unused_imports)]
+use std::collections::HashMap;
+
+include!("../../gpu_common/common.rs");
+
+const UNARY: &str = include_str!("unary.wgsl");
+const BINOP: &str = include_str!("binop.wgsl");
+const COPY: &str = include_str!("copy.wgsl");
+const GATHER: &str = include_str!("gather.wgsl");
+const RESIZE: &str = include_str!("resize.wgsl");
+const SOFTMAX: &str = include_str!("softmax.wgsl");
+const MATMUL: &str = include_str!("matmul.wgsl");
+const MATMUL_REDUCE: &str = include_str!("matmul_reduce.wgsl");
 
 struct Component;
-
-thread_local! {
-    static PIPES: RefCell<HashMap<&'static str, webgpu::GpuComputePipeline>> = RefCell::new(HashMap::new());
-}
-
-fn shader(name: &'static str) -> &'static str {
-    match name {
-        "unary" => include_str!("unary.wgsl"),
-        "binop" => include_str!("binop.wgsl"),
-        "copy" => include_str!("copy.wgsl"),
-        "gather" => include_str!("gather.wgsl"),
-        "resize" => include_str!("resize.wgsl"),
-        "softmax" => include_str!("softmax.wgsl"),
-        "matmul" => include_str!("matmul.wgsl"),
-        _ => unreachable!(),
-    }
-}
-
-fn with_pipeline<R>(dev: &webgpu::GpuDevice, name: &'static str, f: impl FnOnce(&webgpu::GpuComputePipeline) -> R) -> R {
-    PIPES.with(|p| {
-        if !p.borrow().contains_key(name) {
-            let m = dev.create_shader_module(&webgpu::GpuShaderModuleDescriptor {
-                label: Some(name.to_string()),
-                code: shader(name).to_string(),
-                compilation_hints: None,
-            });
-            let pl = dev.create_compute_pipeline(webgpu::GpuComputePipelineDescriptor {
-                label: Some(name.to_string()),
-                layout: webgpu::GpuLayoutMode::Auto,
-                compute: webgpu::GpuProgrammableStage { module: &m, entry_point: Some("main".to_string()), constants: None },
-            });
-            p.borrow_mut().insert(name, pl);
-        }
-        f(p.borrow().get(name).unwrap())
-    })
-}
-
-/// Parâmetros como storage buffer de u32 (evita as regras de alinhamento de
-/// arrays em uniform).
-fn pbuf(dev: &webgpu::GpuDevice, v: &[u32]) -> webgpu::GpuBuffer {
-    let src: &[u32] = if v.is_empty() { &[0u32] } else { v };
-    let bytes: &[u8] = bytemuck::cast_slice(src);
-    let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {
-        label: None,
-        size: bytes.len() as u64,
-        usage: webgpu::GpuBufferUsage::STORAGE | webgpu::GpuBufferUsage::COPY_DST,
-        mapped_at_creation: Some(true),
-    });
-    b.get_mapped_range_set_with_copy(bytes, None, None).unwrap();
-    b.unmap().unwrap();
-    b
-}
-
-fn obuf(dev: &webgpu::GpuDevice, n: usize) -> webgpu::GpuBuffer {
-    dev.create_buffer(&webgpu::GpuBufferDescriptor {
-        label: None,
-        size: (n.max(1) * 4) as u64,
-        usage: webgpu::GpuBufferUsage::STORAGE | webgpu::GpuBufferUsage::COPY_SRC | webgpu::GpuBufferUsage::COPY_DST,
-        mapped_at_creation: None,
-    })
-}
-
-fn entry<'a>(i: u32, b: &'a webgpu::GpuBuffer) -> webgpu::GpuBindGroupEntry<'a> {
-    webgpu::GpuBindGroupEntry {
-        binding: i,
-        resource: webgpu::GpuBindingResource::GpuBufferBinding(webgpu::GpuBufferBinding { buffer: b, offset: Some(0), size: None }),
-    }
-}
-
-fn dispatch(dev: &webgpu::GpuDevice, name: &'static str, bufs: &[&webgpu::GpuBuffer], wg: (u32, u32, u32)) {
-    with_pipeline(dev, name, |pl| {
-        let layout = pl.get_bind_group_layout(0);
-        let entries: Vec<webgpu::GpuBindGroupEntry> = bufs.iter().enumerate().map(|(i, b)| entry(i as u32, b)).collect();
-        let bg = dev.create_bind_group(&webgpu::GpuBindGroupDescriptor { label: None, layout: &layout, entries });
-        let enc = dev.create_command_encoder(None);
-        {
-            let c = enc.begin_compute_pass(None);
-            c.set_pipeline(pl);
-            c.set_bind_group(0, Some(&bg), None, None, None).unwrap();
-            c.dispatch_workgroups(wg.0, Some(wg.1), Some(wg.2));
-            c.end();
-        }
-        dev.queue().submit(&[&enc.finish(None)]);
-    })
-}
-
-/// Grade 1-D de grupos de 256 threads, dobrada em 2-D quando passa de 65535.
-fn grid(n: usize) -> (u32, u32, u32) {
-    let groups = ((n + 255) / 256).max(1) as u32;
-    let gx = groups.min(65535);
-    (gx, (groups + gx - 1) / gx, 1)
-}
 
 fn strides(shape: &[usize]) -> Vec<usize> {
     let r = shape.len();
@@ -136,23 +55,30 @@ fn gather(dev: &webgpu::GpuDevice, out_shape: &[usize], base: i64, in_step: &[i6
     let out = obuf(dev, total);
     if total > 0 {
         let pb = pbuf(dev, &p);
-        dispatch(dev, "gather", &[&pb, input, &out], grid(total));
+        let wg = wg_1d();
+        run1(dev, "gather", GATHER, "main", wg, &[&pb, input, &out], grid1(total, wg));
     }
     (out, total as u32)
 }
 
 impl Guest for Component {
+    fn set_device_profile(profile: Vec<u32>) {
+        perfil_set(&profile);
+    }
+
     fn unary_r(dev: &webgpu::GpuDevice, op: u32, n: u32, input: &webgpu::GpuBuffer) -> webgpu::GpuBuffer {
         let out = obuf(dev, n as usize);
         let pb = pbuf(dev, &[n, op]);
-        dispatch(dev, "unary", &[&pb, input, &out], grid(n as usize));
+        let wg = wg_1d();
+        run1(dev, "unary", UNARY, "main", wg, &[&pb, input, &out], grid1(n as usize, wg));
         out
     }
 
     fn binop_r(dev: &webgpu::GpuDevice, op: u32, len_a: u32, len_b: u32, a: &webgpu::GpuBuffer, b: &webgpu::GpuBuffer) -> webgpu::GpuBuffer {
         let out = obuf(dev, len_a as usize);
         let pb = pbuf(dev, &[len_a, len_b.max(1), op]);
-        dispatch(dev, "binop", &[&pb, a, b, &out], grid(len_a as usize));
+        let wg = wg_1d();
+        run1(dev, "binop", BINOP, "main", wg, &[&pb, a, b, &out], grid1(len_a as usize, wg));
         out
     }
 
@@ -162,7 +88,34 @@ impl Guest for Component {
             return;
         }
         let pb = pbuf(dev, &[outer, chunk, src_stride, src_off, dst_stride, dst_off]);
-        dispatch(dev, "copy", &[&pb, src, dst], grid(n));
+        let wg = wg_1d();
+        run1(dev, "copy", COPY, "main", wg, &[&pb, src, dst], grid1(n, wg));
+    }
+
+    fn concat_r(dev: &webgpu::GpuDevice, outer: u32, inner: u32, axis_lens: Vec<u32>, s0: &webgpu::GpuBuffer, s1: &webgpu::GpuBuffer, s2: &webgpu::GpuBuffer, s3: &webgpu::GpuBuffer) -> webgpu::GpuBuffer {
+        assert!(axis_lens.len() >= 1 && axis_lens.len() <= 4, "opsgpu concat: 1 a 4 entradas");
+        let all = [s0, s1, s2, s3];
+        let srcs = &all[..axis_lens.len()];
+        let total_axis: u32 = axis_lens.iter().sum();
+        let out = obuf(dev, (outer as usize) * (total_axis as usize) * (inner as usize));
+        let wg = wg_1d();
+        let mut run_ax = 0u32;
+        let mut pbs = Vec::new();
+        let mut grids = Vec::new();
+        for &l in axis_lens.iter() {
+            let chunk = l * inner;
+            pbs.push(pbuf(dev, &[outer, chunk, chunk, 0, total_axis * inner, run_ax * inner]));
+            grids.push(grid1((outer as usize) * (chunk as usize), wg));
+            run_ax += l;
+        }
+        let steps: Vec<Step> = (0..srcs.len())
+            .filter(|&i| axis_lens[i] > 0 && outer > 0 && inner > 0)
+            .map(|i| Step { name: "copy", code: COPY, entry: "main", wg, bufs: vec![&*pbs[i], srcs[i], &out], grid: grids[i] })
+            .collect();
+        if !steps.is_empty() {
+            run(dev, &steps);
+        }
+        out
     }
 
     fn transpose_r(dev: &webgpu::GpuDevice, shape: Vec<u32>, perm: Vec<u32>, input: &webgpu::GpuBuffer) -> webgpu::GpuBuffer {
@@ -222,7 +175,8 @@ impl Guest for Component {
         let total = (channels * h_out * w_out) as usize;
         let out = obuf(dev, total);
         let pb = pbuf(dev, &[channels, h_in, w_in, h_out, w_out, scale_h.to_bits(), scale_w.to_bits()]);
-        dispatch(dev, "resize", &[&pb, input, &out], grid(total));
+        let wg = wg_1d();
+        run1(dev, "resize", RESIZE, "main", wg, &[&pb, input, &out], grid1(total, wg));
         (out, total as u32)
     }
 
@@ -233,7 +187,8 @@ impl Guest for Component {
         let inner: usize = shape[a + 1..].iter().map(|&d| d as usize).product();
         let out = obuf(dev, outer * ax * inner);
         let pb = pbuf(dev, &[outer as u32, ax as u32, inner as u32]);
-        dispatch(dev, "softmax", &[&pb, input, &out], grid(outer * inner));
+        let wg = wg_1d();
+        run1(dev, "softmax", SOFTMAX, "main", wg, &[&pb, input, &out], grid1(outer * inner, wg));
         out
     }
 
@@ -276,9 +231,31 @@ impl Guest for Component {
         }
         let total = total_batch * m * n;
         let out = obuf(dev, total);
-        let pb = pbuf(dev, &[m as u32, k as u32, n as u32, total_batch as u32]);
         let ob = pbuf(dev, &offs);
-        dispatch(dev, "matmul", &[&pb, &ob, lhs, rhs, &out], (((n + 7) / 8) as u32, ((m + 7) / 8) as u32, total_batch as u32));
+        // 08/12: split-K quando há menos workgroups do que a placa executa ao mesmo
+        // tempo (perfil) e K é longo o bastante (>= 4 blocos de 16 por faixa).
+        let wgs = (((n + 15) / 16) * ((m + 15) / 16) * total_batch) as u32;
+        let nt = ((k + 15) / 16) as u32;
+        let target = wg_conc();
+        let mut ksplit = 1u32;
+        let mut ktper = nt;
+        if wgs < target && nt >= 8 {
+            ksplit = ((target + wgs - 1) / wgs).min(nt / 4).max(1);
+            ktper = (nt + ksplit - 1) / ksplit;
+            ksplit = (nt + ktper - 1) / ktper;
+        }
+        let pb = pbuf(dev, &[m as u32, k as u32, n as u32, total_batch as u32, ksplit, ktper]);
+        let grid = (((n + 15) / 16) as u32, ((m + 15) / 16) as u32, total_batch as u32);
+        if ksplit <= 1 {
+            run1(dev, "matmul", MATMUL, "main", 0, &[&pb, &ob, lhs, rhs, &out], grid);
+        } else {
+            let part = obuf(dev, (ksplit as usize) * total);
+            let wg = wg_1d();
+            run(dev, &[
+                Step { name: "matmul", code: MATMUL, entry: "main_split", wg: 0, bufs: vec![&pb, &ob, lhs, rhs, &part], grid: (grid.0, grid.1, grid.2 * ksplit) },
+                Step { name: "matmul_reduce", code: MATMUL_REDUCE, entry: "main", wg, bufs: vec![&pb, &part, &out], grid: grid1(total, wg) },
+            ]);
+        }
         (out, total as u32)
     }
 }

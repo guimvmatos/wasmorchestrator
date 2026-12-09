@@ -1,0 +1,147 @@
+label,grupo,item,mediana,p10_ou_bytes,p90_ou_us
+r18f-gpu-inline,etapa,client serializa,0.092,0.08,0.146
+r18f-gpu-inline,etapa,client→handler (conexão + envio),0.167,0.143,0.234
+r18f-gpu-inline,etapa,handler decodifica,0.606,0.594,1.001
+r18f-gpu-inline,etapa,handler lê models.json + grafo + tabela,0.057,0.052,0.075
+r18f-gpu-inline,etapa,handler serializa,0.042,0.037,0.062
+r18f-gpu-inline,etapa,chega na caixa de entrada,0.15,0.107,0.188
+r18f-gpu-inline,etapa,caixa de entrada lê o quadro,0.1275,0.116,0.162
+r18f-gpu-inline,etapa,fila da caixa de entrada,0.034,0.008,0.074
+r18f-gpu-inline,etapa,grupo aceita a conexão,0.1755,0.134,0.251
+r18f-gpu-inline,etapa,grupo lê o quadro,0.1525,0.133,0.252
+r18f-gpu-inline,etapa,grupo decodifica,0.0605,0.052,0.079
+r18f-gpu-inline,etapa,passos do modelo,102.011,69.59,143.798
+r18f-gpu-inline,etapa,grupo responde ao client,0.156,0.117,0.194
+r18f-gpu-inline,etapa,resposta chega ao client,-0.017,-0.029,0.057
+r18f-gpu-inline,etapa,client decodifica,0.004,0.003,0.006
+r18f-gpu-inline,componente,gpu: execução (espera da fila),64.6875,28.393,92.14300000000004
+r18f-gpu-inline,componente,gpu: preparo + envio do comando,33.54,12.505999999999993,68.31500000000001
+r18f-gpu-inline,componente,"entre passos (fila, rota, log)",1.2404999999999973,1.0170000000000101,1.899000000000001
+r18f-gpu-inline,componente,gpu: upload,0.2745,0.258,0.303
+r18f-gpu-inline,componente,gpu: download,0.035,0.03,0.066
+r18f-gpu-inline,tipo,convbn/gpu,47.6725,28.171999999999997,66.066
+r18f-gpu-inline,tipo,convbnrelu/gpu,36.2875,17.885,55.196999999999996
+r18f-gpu-inline,tipo,add/gpu,10.988000000000001,1.19,30.768000000000008
+r18f-gpu-inline,tipo,relu/gpu,0.8699999999999999,0.644,10.966000000000001
+r18f-gpu-inline,tipo,gemm/gpu,0.184,0.165,0.232
+r18f-gpu-inline,tipo,maxpool/gpu,0.1765,0.109,9.654
+r18f-gpu-inline,tipo,gap/gpu,0.091,0.078,0.14
+r18f-gpu-inline,tipo,flatten/gpu,0.032,0.03,0.067
+r18f-gpu-inline,trecho_MBps,caixa de entrada lê,4722.825572096457,602151.0,127.5
+r18f-gpu-inline,trecho_MBps,caixa de entrada → grupo,7719.884615384615,602151.0,78.0
+r18f-gpu-inline,trecho_MBps,grupo → client (write),168.29166666666666,4039.0,24.0
+r18f-gpu-inline,trecho_MBps,client → handler,3607.6445664262906,602131.0,167.0
+r18f-gpu-inline,trecho_MBps,handler → caixa de entrada (connect+write+ack),1980.8456044669524,602151.0,304.0
+r18f-gpu-inline,trecho_MBps,GPU upload,2193.493616456536,602112.0,274.5
+r18f-gpu-inline,trecho_MBps,GPU download,114.28571428571429,4000.0,35.0
+r50f-gpu-inline,etapa,client serializa,0.083,0.079,0.145
+r50f-gpu-inline,etapa,client→handler (conexão + envio),0.1955,0.142,0.259
+r50f-gpu-inline,etapa,handler decodifica,0.626,0.594,1.081
+r50f-gpu-inline,etapa,handler lê models.json + grafo + tabela,0.082,0.073,0.119
+r50f-gpu-inline,etapa,handler serializa,0.0455,0.041,0.062
+r50f-gpu-inline,etapa,chega na caixa de entrada,0.1415,0.111,0.203
+r50f-gpu-inline,etapa,caixa de entrada lê o quadro,0.125,0.113,0.146
+r50f-gpu-inline,etapa,fila da caixa de entrada,0.017,0.007,0.046
+r50f-gpu-inline,etapa,grupo aceita a conexão,0.1935,0.137,0.358
+r50f-gpu-inline,etapa,grupo lê o quadro,0.154,0.135,0.31
+r50f-gpu-inline,etapa,grupo decodifica,0.056,0.053,0.12
+r50f-gpu-inline,etapa,passos do modelo,322.2955,260.742,428.073
+r50f-gpu-inline,etapa,grupo responde ao client,0.1675,0.119,0.22
+r50f-gpu-inline,etapa,resposta chega ao client,-0.016,-0.03,0.032
+r50f-gpu-inline,etapa,client decodifica,0.004,0.003,0.007
+r50f-gpu-inline,componente,gpu: execução (espera da fila),213.3365,131.644,338.559
+r50f-gpu-inline,componente,gpu: preparo + envio do comando,99.57749999999997,63.43499999999998,138.45399999999998
+r50f-gpu-inline,componente,"entre passos (fila, rota, log)",4.2065000000000055,2.894999999999982,5.843999999999994
+r50f-gpu-inline,componente,gpu: upload,0.272,0.261,0.3
+r50f-gpu-inline,componente,gpu: download,0.0605,0.031,0.087
+r50f-gpu-inline,tipo,convbnrelu/gpu,183.031,137.334,226.779
+r50f-gpu-inline,tipo,convbn/gpu,114.3025,70.283,160.01199999999997
+r50f-gpu-inline,tipo,add/gpu,20.786499999999997,11.302999999999994,31.019999999999992
+r50f-gpu-inline,tipo,relu/gpu,2.1485,1.6119999999999997,14.051
+r50f-gpu-inline,tipo,gemm/gpu,0.44,0.344,0.569
+r50f-gpu-inline,tipo,maxpool/gpu,0.162,0.111,0.295
+r50f-gpu-inline,tipo,gap/gpu,0.107,0.083,0.154
+r50f-gpu-inline,tipo,flatten/gpu,0.0605,0.03,0.077
+r50f-gpu-inline,trecho_MBps,caixa de entrada lê,4817.208,602151.0,125.0
+r50f-gpu-inline,trecho_MBps,caixa de entrada → grupo,7923.039473684211,602151.0,76.0
+r50f-gpu-inline,trecho_MBps,grupo → client (write),164.92583333333334,4039.0,24.5
+r50f-gpu-inline,trecho_MBps,client → handler,3080.1352896540893,602131.0,195.5
+r50f-gpu-inline,trecho_MBps,handler → caixa de entrada (connect+write+ack),1961.4247198879552,602151.0,307.0
+r50f-gpu-inline,trecho_MBps,GPU upload,2213.916377154444,602112.0,272.0
+r50f-gpu-inline,trecho_MBps,GPU download,66.1563696008748,4000.0,60.5
+vggf-gpu-inline,etapa,client serializa,0.0965,0.086,0.14
+vggf-gpu-inline,etapa,client→handler (conexão + envio),0.225,0.175,0.275
+vggf-gpu-inline,etapa,handler decodifica,0.6325000000000001,0.6,1.084
+vggf-gpu-inline,etapa,handler lê models.json + grafo + tabela,0.0515,0.045,0.073
+vggf-gpu-inline,etapa,handler serializa,0.041,0.037,0.056
+vggf-gpu-inline,etapa,chega na caixa de entrada,0.1745,0.131,0.265
+vggf-gpu-inline,etapa,caixa de entrada lê o quadro,0.1195,0.111,0.156
+vggf-gpu-inline,etapa,fila da caixa de entrada,0.0575,0.008,0.121
+vggf-gpu-inline,etapa,grupo aceita a conexão,0.2495,0.133,0.418
+vggf-gpu-inline,etapa,grupo lê o quadro,0.147,0.141,0.257
+vggf-gpu-inline,etapa,grupo decodifica,0.0545,0.051,0.064
+vggf-gpu-inline,etapa,passos do modelo,226.144,211.47,236.878
+vggf-gpu-inline,etapa,grupo responde ao client,0.12,0.113,0.153
+vggf-gpu-inline,etapa,resposta chega ao client,0.024,-0.016,0.08
+vggf-gpu-inline,etapa,client decodifica,0.004,0.003,0.006
+vggf-gpu-inline,componente,gpu: execução (espera da fila),177.78500000000005,153.51199999999997,202.67799999999997
+vggf-gpu-inline,componente,gpu: preparo + envio do comando,45.47299999999999,16.297000000000008,71.10500000000002
+vggf-gpu-inline,componente,"entre passos (fila, rota, log)",1.6844999999999999,1.2079999999999984,3.304000000000002
+vggf-gpu-inline,componente,gpu: upload,0.2635,0.257,0.273
+vggf-gpu-inline,componente,gpu: download,0.0695,0.031,0.164
+vggf-gpu-inline,tipo,convbnrelu/gpu,179.05900000000003,171.32700000000003,186.959
+vggf-gpu-inline,tipo,maxpool/gpu,19.029000000000003,7.731,29.389
+vggf-gpu-inline,tipo,gemm/gpu,12.4785,10.211,30.488999999999997
+vggf-gpu-inline,tipo,relu/gpu,9.5135,0.311,12.198
+vggf-gpu-inline,tipo,flatten/gpu,0.22149999999999997,0.176,0.375
+vggf-gpu-inline,tipo,dropout/gpu,0.1565,0.109,0.328
+vggf-gpu-inline,trecho_MBps,caixa de entrada lê,5039.0087184873955,602151.0,119.5
+vggf-gpu-inline,trecho_MBps,caixa de entrada → grupo,7526.8875,602151.0,80.0
+vggf-gpu-inline,trecho_MBps,grupo → client (write),201.95,4039.0,20.0
+vggf-gpu-inline,trecho_MBps,client → handler,2676.1906408027817,602131.0,225.0
+vggf-gpu-inline,trecho_MBps,handler → caixa de entrada (connect+write+ack),1760.810927279723,602151.0,342.0
+vggf-gpu-inline,trecho_MBps,GPU upload,2285.0632561354996,602112.0,263.5
+vggf-gpu-inline,trecho_MBps,GPU download,57.55693581780538,4000.0,69.5
+yolo-gpu-inline,etapa,client serializa,1.148,1.12,1.42
+yolo-gpu-inline,etapa,client→handler (conexão + envio),1.24,1.106,1.419
+yolo-gpu-inline,etapa,handler decodifica,6.859,6.718,7.196
+yolo-gpu-inline,etapa,handler lê models.json + grafo + tabela,0.1495,0.143,0.156
+yolo-gpu-inline,etapa,handler serializa,1.3535,1.322,1.382
+yolo-gpu-inline,etapa,chega na caixa de entrada,0.20700000000000002,0.141,0.255
+yolo-gpu-inline,etapa,caixa de entrada lê o quadro,1.1415,1.095,1.216
+yolo-gpu-inline,etapa,fila da caixa de entrada,0.033,0.009,0.098
+yolo-gpu-inline,etapa,grupo aceita a conexão,0.2835,0.224,0.449
+yolo-gpu-inline,etapa,grupo lê o quadro,1.6355,1.3,2.339
+yolo-gpu-inline,etapa,grupo decodifica,0.621,0.578,0.848
+yolo-gpu-inline,etapa,passos do modelo,330.55150000000003,290.11,421.952
+yolo-gpu-inline,etapa,grupo responde ao client,0.8314999999999999,0.769,0.981
+yolo-gpu-inline,etapa,resposta chega ao client,-0.026,-0.031,0.031
+yolo-gpu-inline,etapa,client decodifica,0.26,0.24,0.471
+yolo-gpu-inline,componente,gpu: execução (espera da fila),165.97550000000012,93.16600000000014,311.7310000000003
+yolo-gpu-inline,componente,gpu: preparo + envio do comando,140.3805000000001,68.78400000000002,197.33700000000016
+yolo-gpu-inline,componente,"entre passos (fila, rota, log)",7.5120000000000005,6.175999999999988,10.766999999999996
+yolo-gpu-inline,componente,gpu: upload,1.9505,1.935,2.092
+yolo-gpu-inline,componente,gpu: download,0.9595,0.914,1.222
+yolo-gpu-inline,tipo,conv/gpu,179.69299999999998,113.56199999999998,301.65499999999986
+yolo-gpu-inline,tipo,silu/gpu,97.05949999999996,45.97600000000004,137.58699999999993
+yolo-gpu-inline,tipo,add/gpu,11.6585,1.832999999999999,21.727
+yolo-gpu-inline,tipo,concat/gpu,9.674,3.5519999999999987,23.567999999999994
+yolo-gpu-inline,tipo,split/gpu,1.3165000000000002,1.134,11.440000000000001
+yolo-gpu-inline,tipo,softmax/gpu,0.6739999999999999,0.641,10.456000000000001
+yolo-gpu-inline,tipo,matmul/gpu,0.634,0.613,10.611
+yolo-gpu-inline,tipo,reshape/gpu,0.44450000000000006,0.3750000000000001,10.488999999999999
+yolo-gpu-inline,tipo,transpose/gpu,0.359,0.31999999999999995,10.144000000000002
+yolo-gpu-inline,tipo,maxpool/gpu,0.2525,0.23299999999999998,0.40900000000000003
+yolo-gpu-inline,tipo,mul/gpu,0.2195,0.20700000000000002,0.28099999999999997
+yolo-gpu-inline,tipo,resize/gpu,0.1935,0.16799999999999998,10.216999999999999
+yolo-gpu-inline,tipo,sub/gpu,0.14500000000000002,0.135,0.16499999999999998
+yolo-gpu-inline,tipo,slice/gpu,0.14350000000000002,0.134,0.197
+yolo-gpu-inline,tipo,sigmoid/gpu,0.079,0.076,0.085
+yolo-gpu-inline,tipo,div/gpu,0.068,0.064,0.095
+yolo-gpu-inline,trecho_MBps,caixa de entrada lê,4305.948263728471,4915239.0,1141.5
+yolo-gpu-inline,trecho_MBps,caixa de entrada → grupo,3692.217837860709,4915239.0,1331.5
+yolo-gpu-inline,trecho_MBps,grupo → client (write),5090.168392071917,2822441.0,554.5
+yolo-gpu-inline,trecho_MBps,client → handler,3963.896602228414,4915219.0,1240.0
+yolo-gpu-inline,trecho_MBps,handler → caixa de entrada (connect+write+ack),3577.3228555916044,4915239.0,1374.0
+yolo-gpu-inline,trecho_MBps,GPU upload,2519.9707289993185,4915200.0,1950.5
+yolo-gpu-inline,trecho_MBps,GPU download,2941.7117829551676,2822400.0,959.5

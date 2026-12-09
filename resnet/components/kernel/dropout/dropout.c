@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -9,12 +10,13 @@ void exports_planner_dropoutworld_plan_dropout(
     dropoutworld_list_f32_t *a, 
     exports_planner_dropoutworld_plan_data_t *result_container, 
     exports_planner_dropoutworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     float *out_buf = (float *)malloc(a->len * sizeof(float));
     if (!out_buf) {
         ret->output.ptr = NULL;
         ret->output.len = 0;
-        return;
+        { PROF_END(ret); return; }
     }
 
     // Modo de inferência: cópia identidade direta dos floats
@@ -41,4 +43,5 @@ void exports_planner_dropoutworld_plan_dropout(
     // (cabi_realloc -> abort). Não liberado aqui: a vira ret->input; kernels e reply_to vão no retorno.
     dropoutworld_list_f32_free(&result_container->input);
     dropoutworld_list_f32_free(&result_container->output);
+    PROF_END(ret); // 07/12
 }

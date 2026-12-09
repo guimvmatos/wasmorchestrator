@@ -6,6 +6,11 @@ package planner:gapworld;
 interface plan {
     use wasi:webgpu/webgpu@0.3.0-rc.2.{gpu-device, gpu-buffer};
 
+    // 08/12: perfil da placa, chamado uma vez pelo grupo ao subir (medido pelo sys,
+    // sys_test/calib_gpu.py -> perfis_gpu.json): [versão, workgroups ao mesmo tempo,
+    // workgroup p/ ponto a ponto, workgroup p/ redução]. Sem perfil: padrões portáveis.
+    set-device-profile: func(profile: list<u32>);
+
     record data {
         input: list<f32>,
         output: list<f32>,

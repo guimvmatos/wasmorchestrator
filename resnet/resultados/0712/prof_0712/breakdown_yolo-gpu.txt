@@ -1,0 +1,49 @@
+
+=== yolo-gpu: 30 requisições com perfil completo
+e2e no client: 330.81 (329.11–331.92) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          1.14 (0.84–1.20) ms    0.3%
+   client→handler (conexão + envio)                          1.14 (1.06–1.42) ms    0.3%
+   handler decodifica                                        6.85 (6.79–7.05) ms    2.1%
+   handler lê models.json + grafo + tabela                   0.15 (0.14–0.15) ms    0.0%
+   handler serializa                                         1.40 (1.34–1.44) ms    0.4%
+   grupo aceita a conexão                                    1.69 (1.57–1.91) ms    0.5%
+   grupo lê o quadro                                         1.43 (1.32–2.19) ms    0.4%
+   grupo decodifica                                          0.61 (0.58–0.81) ms    0.2%
+   passos do modelo                                    315.04 (313.39–315.92) ms   95.2%
+   grupo responde ao client                                  0.83 (0.79–0.91) ms    0.3%
+   resposta chega ao client                               -0.03 (-0.03–-0.02) ms   -0.0%
+   client decodifica                                         0.26 (0.25–0.31) ms    0.1%
+
+2) Dentro dos passos (soma por requisição)
+   gpu: execução (espera da fila)                      288.25 (284.37–292.48) ms   87.1%
+   gpu: preparo + envio do comando                        12.27 (10.49–15.14) ms    3.7%
+   entre passos (fila, rota, log)                          10.42 (8.16–12.71) ms    3.1%
+   gpu: upload                                               1.96 (1.91–2.02) ms    0.6%
+   gpu: download                                             1.76 (1.71–1.89) ms    0.5%
+
+3) Por tipo de operador (soma por requisição; ms)
+   conv       gpu   passos 102  total   112.91   upload 1.96  execução (espera da fila) 106.91  preparo + envio do comando 4.23
+   silu       gpu   passos  87  total    92.35   execução (espera da fila) 88.69  preparo + envio do comando 3.08
+   concat     gpu   passos  58  total    26.15   execução (espera da fila) 22.67  download 1.76  preparo + envio do comando 1.71
+   add        gpu   passos  43  total    23.25   execução (espera da fila) 22.31  preparo + envio do comando 0.87
+   reshape    gpu   passos  12  total    12.46   execução (espera da fila) 12.42  preparo + envio do comando 0.03
+   split      gpu   passos  11  total    11.62   execução (espera da fila) 10.89  preparo + envio do comando 0.71
+   matmul     gpu   passos   8  total     4.21   execução (espera da fila) 4.03  preparo + envio do comando 0.19
+   transpose  gpu   passos   4  total     4.18   execução (espera da fila) 4.00  preparo + envio do comando 0.16
+   mul        gpu   passos   3  total     3.14   execução (espera da fila) 3.02  preparo + envio do comando 0.10
+   maxpool    gpu   passos   3  total     3.12   execução (espera da fila) 3.01  preparo + envio do comando 0.10
+   sub        gpu   passos   3  total     2.12   execução (espera da fila) 2.05  preparo + envio do comando 0.06
+   slice      gpu   passos   2  total     2.10   execução (espera da fila) 2.03  preparo + envio do comando 0.07
+   resize     gpu   passos   2  total     2.10   execução (espera da fila) 2.03  preparo + envio do comando 0.06
+   softmax    gpu   passos   2  total     2.08   execução (espera da fila) 1.99  preparo + envio do comando 0.07
+   sigmoid    gpu   passos   1  total     1.06   execução (espera da fila) 1.03  preparo + envio do comando 0.03
+   div        gpu   passos   1  total     1.05   execução (espera da fila) 1.01  preparo + envio do comando 0.03
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   grupo → client (write)                               2.822 MB     0.552 ms     5113.1 MB/s  (n=30)
+   client → handler                                     4.915 MB     1.137 ms     4325.0 MB/s  (n=30)
+   handler → caixa de entrada (connect+write+ack)       4.915 MB     1.393 ms     3529.8 MB/s  (n=30)
+   GPU upload                                           4.915 MB     1.957 ms     2511.6 MB/s  (n=30)
+   GPU download                                         2.822 MB     1.756 ms     1607.3 MB/s  (n=30)

@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -18,6 +19,7 @@ void exports_planner_concatworld_plan_concat(
     uint32_t axis,
     exports_planner_concatworld_plan_data_t *result_container,
     exports_planner_concatworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     size_t n_inputs = inputs->len;
     concatworld_list_u32_t *shape0 = &shapes->ptr[0];
@@ -85,4 +87,5 @@ void exports_planner_concatworld_plan_concat(
     concatworld_list_f32_free(&result_container->input);
     concatworld_list_f32_free(&result_container->output);
     concatworld_list_u8_free(&result_container->kernels);
+    PROF_END(ret); // 07/12
 }

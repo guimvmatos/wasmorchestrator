@@ -1,0 +1,64 @@
+{
+  "32902:42923": {
+    "nome": "Intel(R) Graphics (RPL-P)",
+    "backend": "Vulkan",
+    "tipo": "IntegratedGPU",
+    "versao": 4,
+    "wg_concorrentes": 225,
+    "wg_concorrentes_alu": 75,
+    "fator_ocupacao": 3,
+    "wg_1d": 64,
+    "wg_reducao": 64,
+    "banda_gbs": 41.3,
+    "gflops": 454.0,
+    "unidades_clinfo": null,
+    "tempos_wg_1d_ms": {
+      "64": 3.251,
+      "128": 3.496,
+      "256": 4.113
+    },
+    "tempos_wg_reducao_ms": {
+      "64": 2.022,
+      "128": 2.194,
+      "256": 2.7
+    },
+    "limites": {
+      "max-compute-invocations-per-workgroup": 1024,
+      "max-compute-workgroup-storage-size": 65536,
+      "max-storage-buffer-binding-size": 2147483644
+    },
+    "calibracao_ms": 941,
+    "medido_em": "2026-12-09 15:54:26"
+  },
+  "4318:10401": {
+    "nome": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "backend": "Vulkan",
+    "tipo": "DiscreteGPU",
+    "versao": 4,
+    "wg_concorrentes": 120,
+    "wg_concorrentes_alu": 40,
+    "fator_ocupacao": 3,
+    "wg_1d": 256,
+    "wg_reducao": 256,
+    "banda_gbs": 107.6,
+    "gflops": 3822.2,
+    "unidades_clinfo": null,
+    "tempos_wg_1d_ms": {
+      "64": 1.281,
+      "128": 1.263,
+      "256": 1.248
+    },
+    "tempos_wg_reducao_ms": {
+      "64": 1.035,
+      "128": 0.874,
+      "256": 0.622
+    },
+    "limites": {
+      "max-compute-invocations-per-workgroup": 1024,
+      "max-compute-workgroup-storage-size": 49152,
+      "max-storage-buffer-binding-size": 2147483644
+    },
+    "calibracao_ms": 600,
+    "medido_em": "2026-12-09 15:54:27"
+  }
+}

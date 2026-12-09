@@ -110,7 +110,9 @@ struct SystemMetrics {
 /// mesmo conjunto já validado manualmente (`--gpu 1,2,4,6,8,10,11,12,17`).
 /// #### TODO: se um novo kernel ganhar variante GPU, incluir aqui.
 /// 09/11: + 23 (Conv+BN) e 24 (Conv+BN+Relu), kernels fundidos.
-const GPU_CAPABLE_KERNELS: &[u8] = &[1, 2, 4, 6, 8, 10, 11, 12, 17, 23, 24];
+/// 08/12: + 25 (Conv+BN+SiLU). O 26 (Add+Relu) não entra: não tem variante GPU
+/// própria; vai pela via residente (opsgpu) quando o grupo tem GPU.
+const GPU_CAPABLE_KERNELS: &[u8] = &[1, 2, 4, 6, 8, 10, 11, 12, 17, 23, 24, 25];
 
 /// Caminho do crate do Dynamic Builder relativo ao cwd do sys (sys_test/).
 /// #### TODO: ajustar se a árvore de pastas mudar.
@@ -610,7 +612,8 @@ fn send_to_orchestrator(metrics: SystemMetrics) {
 
     match TcpStream::connect(addr) {
         Ok(mut stream) => {
-            let payload = rmp_serde::to_vec(&metrics)
+            // 08/12: JSON (antes msgpack)
+            let payload = serde_json::to_vec(&metrics)
                 .expect("Falha ao serializar telemetria");
 
             let len = (payload.len() as u32).to_be_bytes();
@@ -806,13 +809,17 @@ fn handle_orchestrator(mut stream: TcpStream, state: &mut SysRuntime, node_id: u
     let mut buffer = vec![0u8; len];
     stream.read_exact(&mut buffer)?;
 
-    // 12/11: plano de controle do corte. Mensagem JSON (começa com '{') em vez
-    // da RoutingTable em msgpack do orquestrador (que nunca começa com '{').
-    if buffer.first() == Some(&b'{') {
+    // 12/11: plano de controle do corte (JSON com o campo "op").
+    // 08/12: a RoutingTable do orquestrador também chega em JSON (antes msgpack);
+    // as duas se distinguem pelo campo "op".
+    let is_ctl = serde_json::from_slice::<serde_json::Value>(&buffer)
+        .map(|v| v.get("op").is_some())
+        .unwrap_or(false);
+    if is_ctl {
         return handle_control(stream, &buffer, state, node_id, node_ip);
     }
 
-    let mut routing_data: RoutingTable = rmp_serde::from_slice(&buffer).expect("Falha ao deserializar");
+    let mut routing_data: RoutingTable = serde_json::from_slice(&buffer).expect("Falha ao deserializar a RoutingTable (JSON)");
 
     let wanted: HashSet<u8> = routing_data.assignments.get(&node_id).cloned().unwrap_or_default().into_iter().collect();
     let (functions, changed) = reconcile_groups(state, &wanted, node_ip, &mut routing_data);
@@ -843,6 +850,21 @@ fn main() -> std::io::Result<()> {
         || std::env::var("SYS_NO_GPU").map(|v| v == "1").unwrap_or(false);
     let _ = NO_GPU.set(no_gpu);
     println!("[CONFIG] node_id={} ip={} gpu={}", my_node_id, my_ip, if no_gpu { "desligada" } else { "ligada" });
+
+    // 08/12: perfil de cada GPU, medido uma vez por placa, antes de montar
+    // qualquer grupo. calib_gpu.py (wgpu do Python, mesmo wgpu/Vulkan do runtime)
+    // grava sys_test/perfis_gpu.json; os grupos leem e passam aos kernels GPU.
+    // Placa já conhecida: só confere e sai. SYS_SEM_CALIB=1 pula; WASMORCH_PYTHON
+    // escolhe o interpretador (padrão python3).
+    if !no_gpu && std::env::var("SYS_SEM_CALIB").map(|v| v != "1").unwrap_or(true) {
+        let py = std::env::var("WASMORCH_PYTHON").unwrap_or_else(|_| "python3".to_string());
+        let t = std::time::Instant::now();
+        match Command::new(&py).arg("calib_gpu.py").status() {
+            Ok(st) if st.success() => println!("[CALIB] perfil das GPUs conferido em {} ms", t.elapsed().as_millis()),
+            Ok(st) => eprintln!("[CALIB] calib_gpu.py terminou com {:?}; kernels usam os padrões portáveis", st.code()),
+            Err(e) => eprintln!("[CALIB] não consegui rodar {} calib_gpu.py ({}); kernels usam os padrões portáveis", py, e),
+        }
+    }
 
     let mut my_functions: Vec<FunctionInfo> = Vec::new();
     let mut state = SysRuntime::new();

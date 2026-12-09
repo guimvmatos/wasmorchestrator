@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -6,13 +7,14 @@
 #include "gemmworld.h"
 
 void exports_planner_gemmworld_plan_gemm(uint32_t in_features, uint32_t out_features, gemmworld_list_f32_t *weights, gemmworld_list_f32_t *bias, exports_planner_gemmworld_plan_data_t *result_container, exports_planner_gemmworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
 
     float *out_buf = (float *)malloc(out_features * sizeof(float));
     if (!out_buf) {
         ret->output.ptr = NULL;
         ret->output.len = 0;
-        return;
+        { PROF_END(ret); return; }
     }
 
     const float *input_ptr = result_container->input.ptr;
@@ -53,4 +55,5 @@ void exports_planner_gemmworld_plan_gemm(uint32_t in_features, uint32_t out_feat
     gemmworld_list_f32_free(weights);
     gemmworld_list_f32_free(bias);
     gemmworld_list_f32_free(&result_container->output);
+    PROF_END(ret); // 07/12
 }

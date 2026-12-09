@@ -129,5 +129,66 @@
       9,
       24
     ]
+  },
+  "10": {
+    "name": "resnet18-v1-7-fused2",
+    "dfg_path": "sys_test/resnet18_fused2.json",
+    "kernels": [
+      4,
+      6,
+      7,
+      8,
+      23,
+      24,
+      26
+    ]
+  },
+  "11": {
+    "name": "resnet50-v1-7-fused2",
+    "dfg_path": "sys_test/resnet50_fused2.json",
+    "kernels": [
+      4,
+      6,
+      7,
+      8,
+      23,
+      24,
+      26
+    ]
+  },
+  "12": {
+    "name": "yolo26n-fused",
+    "dfg_path": "sys_test/yolo26n_fused.json",
+    "kernels": [
+      1,
+      4,
+      5,
+      10,
+      11,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      25
+    ]
+  },
+  "13": {
+    "name": "resnet34-v1-7-fused2",
+    "dfg_path": "sys_test/resnet34_fused2.json",
+    "kernels": [
+      4,
+      6,
+      7,
+      8,
+      23,
+      24,
+      26
+    ]
   }
 }

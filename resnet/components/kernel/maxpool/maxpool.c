@@ -1,3 +1,4 @@
+#include "../prof.h" // 07/12
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -16,6 +17,7 @@ void exports_planner_maxpoolworld_plan_maxpool(
     uint32_t padding, 
     exports_planner_maxpoolworld_plan_data_t *img, 
     exports_planner_maxpoolworld_plan_data_t *ret) {
+    PROF_BEGIN // 07/12
 
     float *input_flat  = img->input.ptr;
     float *output_flat = img->output.ptr;
@@ -56,4 +58,5 @@ void exports_planner_maxpoolworld_plan_maxpool(
     }
 
     *ret = *img;
+    PROF_END(ret); // 07/12
 }

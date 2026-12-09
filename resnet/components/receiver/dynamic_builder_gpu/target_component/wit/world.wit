@@ -25,10 +25,10 @@ world runner {
     import planner:softmaxworld/plan;
     import planner:convbnworld/plan;
     import planner:convbnreluworld/plan;
+    import planner:convbnsiluworld/plan;
+    import planner:addreluworld/plan;
     import wasi:webgpu/webgpu@0.3.0-rc.2;
     import wasi-gfx-runtime:wasi-webgpu/sync-io;
-    import planner:relugpuworld/plan;
-    import planner:addgpuworld/plan;
     import planner:opsgpuworld/plan;
     export wasi:cli/run@0.2.7;
 }
