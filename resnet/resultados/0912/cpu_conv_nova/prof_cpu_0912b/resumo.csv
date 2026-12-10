@@ -1,0 +1,140 @@
+label,grupo,item,mediana,p10_ou_bytes,p90_ou_us
+r18f2-cpu-med,etapa,client serializa,0.072,0.045,0.213
+r18f2-cpu-med,etapa,client→handler (conexão + envio),0.26,0.147,0.261
+r18f2-cpu-med,etapa,handler decodifica,0.0,0.0,0.0
+r18f2-cpu-med,etapa,handler lê models.json + grafo + tabela,0.012,0.011,0.012
+r18f2-cpu-med,etapa,handler serializa,0.006,0.005,0.007
+r18f2-cpu-med,etapa,chega na caixa de entrada,0.198,0.197,0.24
+r18f2-cpu-med,etapa,caixa de entrada lê o quadro,0.138,0.119,0.26
+r18f2-cpu-med,etapa,fila da caixa de entrada,0.063,0.054,0.118
+r18f2-cpu-med,etapa,grupo aceita a conexão,0.447,0.389,0.592
+r18f2-cpu-med,etapa,grupo lê o quadro,0.158,0.143,0.17
+r18f2-cpu-med,etapa,grupo decodifica,0.05,0.049,0.071
+r18f2-cpu-med,etapa,passos do modelo,168.951,168.878,169.122
+r18f2-cpu-med,etapa,grupo responde ao client,0.161,0.139,0.188
+r18f2-cpu-med,etapa,resposta chega ao client,0.015,-0.007,0.082
+r18f2-cpu-med,etapa,client decodifica,0.008,0.001,0.008
+r18f2-cpu-med,componente,cpu: cálculo no kernel,152.29474299999998,152.1209,152.38620699999998
+r18f2-cpu-med,componente,cpu: cópia pelo ABI + travessia,15.483100000000004,15.373256999999999,15.525792999999997
+r18f2-cpu-med,componente,"cpu: resto do passo (monta Data, aloca saída)",0.8340000000000003,0.8180000000000004,0.9700000000000003
+r18f2-cpu-med,componente,"entre passos (fila, rota, log)",0.37699999999998113,0.3760000000000048,0.38999999999998636
+r18f2-cpu-med,componente,cpu: leitura de pesos (cache),0.0,0.0,0.002
+r18f2-cpu-med,tipo,convbn/cpu,80.70700000000001,80.44200000000001,80.95
+r18f2-cpu-med,tipo,convbnrelu/cpu,80.117,80.064,80.251
+r18f2-cpu-med,tipo,maxpool/cpu,5.471,5.44,5.734
+r18f2-cpu-med,tipo,addrelu/cpu,1.6250000000000004,1.571,1.6340000000000003
+r18f2-cpu-med,tipo,gemm/cpu,0.525,0.523,0.599
+r18f2-cpu-med,tipo,gap/cpu,0.042,0.042,0.045
+r18f2-cpu-med,tipo,flatten/cpu,0.009,0.008,0.009
+r18f2-cpu-med,trecho_MBps,caixa de entrada lê,4363.434782608696,602154.0,138.0
+r18f2-cpu-med,trecho_MBps,caixa de entrada → grupo,8248.684931506848,602154.0,73.0
+r18f2-cpu-med,trecho_MBps,grupo → client (write),126.3125,4042.0,32.0
+r18f2-cpu-med,trecho_MBps,client → handler,2315.8846153846152,602130.0,260.0
+r18f2-cpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),1524.440506329114,602154.0,395.0
+r18f2-cpu-med,trecho_MBps,ABI host↔kernel (CPU),7428.773309433094,2408448.0,321.8395
+r50f2-cpu-med,etapa,client serializa,0.065,0.063,0.272
+r50f2-cpu-med,etapa,client→handler (conexão + envio),0.261,0.256,0.269
+r50f2-cpu-med,etapa,handler decodifica,0.0,0.0,0.0
+r50f2-cpu-med,etapa,handler lê models.json + grafo + tabela,0.011,0.01,0.011
+r50f2-cpu-med,etapa,handler serializa,0.007,0.006,0.007
+r50f2-cpu-med,etapa,chega na caixa de entrada,0.185,0.157,0.278
+r50f2-cpu-med,etapa,caixa de entrada lê o quadro,0.127,0.082,0.13
+r50f2-cpu-med,etapa,fila da caixa de entrada,0.05,0.049,0.125
+r50f2-cpu-med,etapa,grupo aceita a conexão,0.234,0.213,0.428
+r50f2-cpu-med,etapa,grupo lê o quadro,0.144,0.144,0.153
+r50f2-cpu-med,etapa,grupo decodifica,0.046,0.044,0.047
+r50f2-cpu-med,etapa,passos do modelo,354.767,354.473,355.38
+r50f2-cpu-med,etapa,grupo responde ao client,0.17,0.166,0.188
+r50f2-cpu-med,etapa,resposta chega ao client,-0.013,-0.031,0.012
+r50f2-cpu-med,etapa,client decodifica,0.009,0.0,0.01
+r50f2-cpu-med,componente,cpu: cálculo no kernel,300.0092249999999,299.8545750000001,300.22516099999996
+r50f2-cpu-med,componente,cpu: cópia pelo ABI + travessia,48.92742499999999,48.908775000000006,49.21483900000001
+r50f2-cpu-med,componente,"cpu: resto do passo (monta Data, aloca saída)",4.042999999999999,3.9459999999999997,4.084999999999999
+r50f2-cpu-med,componente,"entre passos (fila, rota, log)",1.7959999999999923,1.7390000000000327,1.8460000000000036
+r50f2-cpu-med,componente,cpu: leitura de pesos (cache),0.009000000000000001,0.006,0.01
+r50f2-cpu-med,tipo,convbnrelu/cpu,231.47000000000006,231.42599999999996,231.79700000000005
+r50f2-cpu-med,tipo,convbn/cpu,100.15,100.12499999999999,100.231
+r50f2-cpu-med,tipo,addrelu/cpu,13.147000000000002,13.085,13.4
+r50f2-cpu-med,tipo,maxpool/cpu,5.676,5.628,6.222
+r50f2-cpu-med,tipo,gemm/cpu,2.115,2.115,2.149
+r50f2-cpu-med,tipo,gap/cpu,0.155,0.153,0.159
+r50f2-cpu-med,tipo,flatten/cpu,0.012,0.012,0.012
+r50f2-cpu-med,trecho_MBps,caixa de entrada lê,4741.370078740158,602154.0,127.0
+r50f2-cpu-med,trecho_MBps,caixa de entrada → grupo,6765.775280898876,602154.0,89.0
+r50f2-cpu-med,trecho_MBps,grupo → client (write),106.36842105263158,4042.0,38.0
+r50f2-cpu-med,trecho_MBps,client → handler,2307.0114942528735,602130.0,261.0
+r50f2-cpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),1610.0374331550802,602154.0,374.0
+r50f2-cpu-med,trecho_MBps,ABI host↔kernel (CPU),7351.053277517187,3913728.0,504.413
+vggf-cpu-med,etapa,client serializa,0.048,0.041,0.22
+vggf-cpu-med,etapa,client→handler (conexão + envio),0.194,0.161,0.274
+vggf-cpu-med,etapa,handler decodifica,0.0,0.0,0.0
+vggf-cpu-med,etapa,handler lê models.json + grafo + tabela,0.011,0.008,0.013
+vggf-cpu-med,etapa,handler serializa,0.005,0.005,0.007
+vggf-cpu-med,etapa,chega na caixa de entrada,0.198,0.193,0.219
+vggf-cpu-med,etapa,caixa de entrada lê o quadro,0.119,0.118,0.152
+vggf-cpu-med,etapa,fila da caixa de entrada,0.009,0.008,0.028
+vggf-cpu-med,etapa,grupo aceita a conexão,0.233,0.199,0.291
+vggf-cpu-med,etapa,grupo lê o quadro,0.179,0.161,0.193
+vggf-cpu-med,etapa,grupo decodifica,0.069,0.045,0.073
+vggf-cpu-med,etapa,passos do modelo,1346.716,1345.821,1348.834
+vggf-cpu-med,etapa,grupo responde ao client,0.258,0.256,0.348
+vggf-cpu-med,etapa,resposta chega ao client,-0.001,-0.016,0.007
+vggf-cpu-med,etapa,client decodifica,0.006,0.0,0.008
+vggf-cpu-med,componente,cpu: cálculo no kernel,1227.03334,1225.0293490000006,1228.984899
+vggf-cpu-med,componente,cpu: cópia pelo ABI + travessia,114.73210099999999,114.37165999999998,115.39165100000001
+vggf-cpu-med,componente,"cpu: resto do passo (monta Data, aloca saída)",5.0040000000000004,4.803,5.097
+vggf-cpu-med,componente,"entre passos (fila, rota, log)",0.2949999999998454,0.2880000000000109,0.30100000000015825
+vggf-cpu-med,componente,cpu: leitura de pesos (cache),0.013000000000000005,0.012,0.015000000000000003
+vggf-cpu-med,tipo,convbnrelu/cpu,1195.0959999999998,1193.084,1195.8450000000003
+vggf-cpu-med,tipo,gemm/cpu,129.234,127.862,129.546
+vggf-cpu-med,tipo,maxpool/cpu,23.064999999999998,22.994,23.318
+vggf-cpu-med,tipo,flatten/cpu,0.08499999999999999,0.084,0.087
+vggf-cpu-med,tipo,relu/cpu,0.037000000000000005,0.035,0.037000000000000005
+vggf-cpu-med,tipo,dropout/cpu,0.026,0.026,0.026000000000000002
+vggf-cpu-med,trecho_MBps,caixa de entrada lê,5060.117647058823,602154.0,119.0
+vggf-cpu-med,trecho_MBps,caixa de entrada → grupo,8987.373134328358,602154.0,67.0
+vggf-cpu-med,trecho_MBps,grupo → client (write),106.36842105263158,4042.0,38.0
+vggf-cpu-med,trecho_MBps,client → handler,3103.762886597938,602130.0,194.0
+vggf-cpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),1532.1984732824428,602154.0,393.0
+vggf-cpu-med,trecho_MBps,ABI host↔kernel (CPU),6674.460040922764,11053056.0,2000.4430000000011
+yolof-cpu-med,etapa,client serializa,0.448,0.413,1.413
+yolof-cpu-med,etapa,client→handler (conexão + envio),1.179,1.16,1.193
+yolof-cpu-med,etapa,handler decodifica,0.0,0.0,0.0
+yolof-cpu-med,etapa,handler lê models.json + grafo + tabela,0.014,0.011,0.017
+yolof-cpu-med,etapa,handler serializa,0.007,0.006,0.007
+yolof-cpu-med,etapa,chega na caixa de entrada,0.26,0.175,0.322
+yolof-cpu-med,etapa,caixa de entrada lê o quadro,1.191,1.183,1.382
+yolof-cpu-med,etapa,fila da caixa de entrada,0.124,0.07,0.134
+yolof-cpu-med,etapa,grupo aceita a conexão,0.434,0.398,0.664
+yolof-cpu-med,etapa,grupo lê o quadro,1.368,1.282,1.373
+yolof-cpu-med,etapa,grupo decodifica,0.612,0.611,0.628
+yolof-cpu-med,etapa,passos do modelo,422.295,419.812,424.859
+yolof-cpu-med,etapa,grupo responde ao client,1.011,1.007,1.03
+yolof-cpu-med,etapa,resposta chega ao client,0.396,-0.026,0.494
+yolof-cpu-med,etapa,client decodifica,0.885,0.795,0.94
+yolof-cpu-med,componente,cpu: cálculo no kernel,354.003498,352.0350740000001,355.827621
+yolof-cpu-med,componente,cpu: cópia pelo ABI + travessia,55.113501999999976,54.742926000000004,55.43937899999999
+yolof-cpu-med,componente,"entre passos (fila, rota, log)",7.742000000000019,7.68100000000004,7.919999999999959
+yolof-cpu-med,componente,"cpu: resto do passo (monta Data, aloca saída)",5.48399999999999,5.279999999999995,5.655999999999991
+yolof-cpu-med,componente,cpu: leitura de pesos (cache),0.013000000000000005,0.012000000000000004,0.016000000000000004
+yolof-cpu-med,tipo,convbnsilu/cpu,334.882,333.5720000000001,335.31300000000005
+yolof-cpu-med,tipo,matmul/cpu,25.159,24.680999999999997,26.564
+yolof-cpu-med,tipo,conv/cpu,12.983,12.892999999999999,13.635000000000002
+yolof-cpu-med,tipo,concat/cpu,10.412,10.384,10.572
+yolof-cpu-med,tipo,transpose/cpu,9.216999999999999,9.191,9.48
+yolof-cpu-med,tipo,maxpool/cpu,5.663,5.654999999999999,5.6690000000000005
+yolof-cpu-med,tipo,add/cpu,3.5110000000000006,3.4630000000000005,3.669
+yolof-cpu-med,tipo,sigmoid/cpu,3.235,3.201,3.401
+yolof-cpu-med,tipo,softmax/cpu,3.229,3.184,3.234
+yolof-cpu-med,tipo,resize/cpu,3.1029999999999998,3.0759999999999996,3.1899999999999995
+yolof-cpu-med,tipo,reshape/cpu,1.946,1.9449999999999998,2.0770000000000004
+yolof-cpu-med,tipo,slice/cpu,0.319,0.318,0.323
+yolof-cpu-med,tipo,mul/cpu,0.247,0.247,0.247
+yolof-cpu-med,tipo,sub/cpu,0.119,0.112,0.127
+yolof-cpu-med,tipo,div/cpu,0.058,0.058,0.059
+yolof-cpu-med,trecho_MBps,caixa de entrada lê,4126.987405541562,4915242.0,1191.0
+yolof-cpu-med,trecho_MBps,caixa de entrada → grupo,4065.543424317618,4915242.0,1209.0
+yolof-cpu-med,trecho_MBps,grupo → client (write),5246.174721189591,2822442.0,538.0
+yolof-cpu-med,trecho_MBps,client → handler,4168.972010178117,4915218.0,1179.0
+yolof-cpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),3227.3420879842415,4915242.0,1523.0
+yolof-cpu-med,trecho_MBps,ABI host↔kernel (CPU),8957.168265445958,1360384.0,152.87199999999996

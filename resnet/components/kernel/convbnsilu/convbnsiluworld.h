@@ -37,6 +37,8 @@ typedef struct exports_planner_convbnsiluworld_plan_data_t {
 
 // Exported Functions from `planner:convbnsiluworld/plan`
 void exports_planner_convbnsiluworld_plan_convbnsilu(uint32_t c_out, uint32_t c_in, uint32_t h_in, uint32_t w_in, uint32_t kh, uint32_t kw, uint32_t stride, uint32_t padding, uint32_t groups, float epsilon, convbnsiluworld_list_f32_t *weights, convbnsiluworld_list_f32_t *bias, convbnsiluworld_list_f32_t *scale, convbnsiluworld_list_f32_t *beta, convbnsiluworld_list_f32_t *mean, convbnsiluworld_list_f32_t *var, exports_planner_convbnsiluworld_plan_data_t *img, exports_planner_convbnsiluworld_plan_data_t *ret);
+void exports_planner_convbnsiluworld_plan_load_weights(convbnsiluworld_string_t *weight_id, float epsilon, convbnsiluworld_list_f32_t *weights, convbnsiluworld_list_f32_t *bias, convbnsiluworld_list_f32_t *scale, convbnsiluworld_list_f32_t *beta, convbnsiluworld_list_f32_t *mean, convbnsiluworld_list_f32_t *var);
+void exports_planner_convbnsiluworld_plan_convbnsilu_w(convbnsiluworld_string_t *weight_id, uint32_t c_out, uint32_t c_in, uint32_t h_in, uint32_t w_in, uint32_t kh, uint32_t kw, uint32_t stride, uint32_t padding, uint32_t groups, exports_planner_convbnsiluworld_plan_data_t *img, exports_planner_convbnsiluworld_plan_data_t *ret);
 
 // Helper Functions
 

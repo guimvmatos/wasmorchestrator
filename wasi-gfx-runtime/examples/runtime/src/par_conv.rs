@@ -1,0 +1,495 @@
+// ===== par_conv.rs (09/12) ===================================================
+// Convolução de CPU em vários núcleos SEM threads dentro do WASM (opção C).
+//
+// Componentes WASI p2 não têm memória compartilhada nem criação de threads.
+// Em vez disso, o runtime:
+//   1. implementa as 4 interfaces de conv (conv, convbn, convbnrelu,
+//      convbnsilu) que o grupo importa quando é montado com WASMORCH_PAR_CONV=1
+//      (o build_custom.py deixa esses kernels de CPU fora da composição);
+//   2. mantém N trabalhadores (threads nativas), cada um com o seu Store e uma
+//      cópia ISOLADA dos mesmos componentes de kernel (.wasm de kernel/);
+//   3. reparte cada camada por canais de saída (grupos inteiros quando
+//      groups > 1), manda uma fatia a cada trabalhador e concatena as saídas
+//      (layout [c][h][w]: fatias de canais são blocos contíguos).
+// Cada fatia é uma chamada normal do kernel (mesma interface, c_out menor):
+// o código dos kernels não muda. Camadas pequenas vão inteiras para um
+// trabalhador só (dividir custaria mais que calcular).
+//
+// Variáveis de ambiente (herdadas do sys):
+//   WASMORCH_PAR_CONV=1   liga (sem ela, nada disto é usado)
+//   WASMORCH_PAR_DIR      pasta resnet/components/kernel (padrão: ../components/kernel)
+//   WASMORCH_PAR_N        força o número de trabalhadores (sem ela: perfis_cpu.tsv,
+//                         medido uma vez por modelo de CPU, ver calibrar())
+//
+// 09/12: medido no Core 5 210H (12 lógicos, núcleos P/E): uma fatia igual por
+// trabalhador (esta versão) com N=4 foi o melhor (R18F2 170 -> 98 ms). Uma
+// fila com várias fatias por trabalhador (v2) ficou PIOR em todos os N: cada
+// fatia copia a entrada inteira e refaz o painel im2col; o limite hoje são as
+// cópias (pesos e entrada atravessam a fronteira do componente a cada chamada).
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use anyhow::{anyhow, Result};
+use wasmtime::component::{Component, HasData, Linker, ResourceTable};
+use wasmtime::{Config, Engine, Store};
+use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
+
+mod bind {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "host" });
+}
+mod w_conv {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-conv" });
+}
+mod w_convbn {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-convbn" });
+}
+mod w_convbnrelu {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-convbnrelu" });
+}
+mod w_convbnsilu {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-convbnsilu" });
+}
+
+/// Abaixo disso (multiplica-somas da camada) não divide: um trabalhador só.
+const PAR_MIN_MACS: u64 = 4_000_000;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Conv,
+    ConvBn,
+    ConvBnRelu,
+    ConvBnSilu,
+}
+
+/// Uma fatia de camada para um trabalhador.
+struct Job {
+    kind: Kind,
+    p: [u32; 9], // c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups
+    eps: f32,
+    weights: Arc<Vec<f32>>, // camada inteira, compartilhada (sem cópia no runtime)
+    w_rng: (usize, usize),   // fatia de pesos deste trabalhador
+    bias: Vec<f32>,
+    bn: [Vec<f32>; 4], // scale, beta, mean, var (vazios = sem BN)
+    input: Arc<Vec<f32>>,
+    in_off: usize,
+    in_len: usize,
+    out_len: usize,
+    reply: mpsc::Sender<(usize, Result<Vec<f32>>)>,
+    idx: usize,
+    // 10/12: Some(chave) = caminho com pesos guardados no trabalhador: na 1ª vez
+    // o trabalhador chama load-weights(chave, sua fatia) no kernel; depois só
+    // <kernel>-w(chave, entrada). Os pesos não atravessam mais a cada chamada.
+    wkey: Option<String>,
+}
+
+struct WState {
+    table: ResourceTable,
+    wasi: WasiCtx,
+}
+impl WasiView for WState {
+    fn ctx(&mut self) -> WasiCtxView<'_> {
+        WasiCtxView { ctx: &mut self.wasi, table: &mut self.table }
+    }
+}
+
+struct Pool {
+    tx: Vec<Mutex<mpsc::Sender<Job>>>,
+}
+
+static POOL: OnceLock<Pool> = OnceLock::new();
+
+pub fn enabled() -> bool {
+    std::env::var("WASMORCH_PAR_CONV").map(|v| v == "1").unwrap_or(false)
+}
+
+fn logicos() -> usize {
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+}
+
+/// Trabalhadores usados por camada: WASMORCH_PAR_N, senão o perfil da CPU
+/// (perfis_cpu.tsv, medido uma vez por modelo de CPU), senão calibra agora.
+static PAR_N: OnceLock<usize> = OnceLock::new();
+fn par_n() -> usize {
+    *PAR_N.get_or_init(|| {
+        if let Some(n) = std::env::var("WASMORCH_PAR_N").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&n| n >= 1) {
+            eprintln!("[PAR] WASMORCH_PAR_N={} (perfil ignorado)", n);
+            return n.min(logicos());
+        }
+        let cpu = cpu_nome();
+        if let Some(n) = perfil_ler(&cpu) {
+            eprintln!("[PAR] perfil da CPU '{}': {} trabalhadores", cpu, n);
+            return n.min(logicos());
+        }
+        match calibrar(&cpu) {
+            Ok(n) => n,
+            Err(e) => {
+                let n = logicos().div_ceil(2).clamp(1, 4);
+                eprintln!("[PAR] calibração falhou ({:#}); usando {}", e, n);
+                n
+            }
+        }
+    })
+}
+
+// ---- perfil da CPU (09/12): mesmo espírito do perfis_gpu.json -------------
+const PERFIL_CPU: &str = "perfis_cpu.tsv";
+const PERFIL_CPU_VERSAO: u64 = 2; // 10/12: calibra com os pesos guardados (weight-id)
+/// "Um passo antes do limite": o menor N cujo tempo fica a até isso do melhor.
+const PERFIL_FOLGA: f64 = 1.05;
+
+fn cpu_nome() -> String {
+    std::fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|t| t.lines().find(|l| l.starts_with("model name")).and_then(|l| l.split(':').nth(1)).map(|s| s.trim().to_string()))
+        .unwrap_or_else(|| format!("{}-{}", std::env::consts::ARCH, logicos()))
+}
+
+fn perfil_ler(cpu: &str) -> Option<usize> {
+    let t = std::fs::read_to_string(PERFIL_CPU).ok()?;
+    // formato simples, uma linha por CPU: "<nome>"\t<versao>\t<par_n>\t<logicos>
+    for l in t.lines() {
+        let c: Vec<&str> = l.split('\t').collect();
+        if c.len() >= 4 && c[0] == cpu && c[1].parse::<u64>().ok() == Some(PERFIL_CPU_VERSAO) && c[3].parse::<usize>().ok() == Some(logicos()) {
+            return c[2].parse::<usize>().ok().filter(|&n| n >= 1);
+        }
+    }
+    None
+}
+
+fn perfil_gravar(cpu: &str, n: usize, tempos: &[(usize, f64)]) {
+    let antigo = std::fs::read_to_string(PERFIL_CPU).unwrap_or_default();
+    let mut linhas: Vec<String> = antigo.lines().filter(|l| !l.starts_with(&format!("{}\t", cpu)) && !l.trim().is_empty()).map(|s| s.to_string()).collect();
+    let ts: Vec<String> = tempos.iter().map(|(k, t)| format!("{}:{:.2}", k, t)).collect();
+    linhas.push(format!("{}\t{}\t{}\t{}\t{}", cpu, PERFIL_CPU_VERSAO, n, logicos(), ts.join(",")));
+    let tmp = format!("{}.tmp", PERFIL_CPU);
+    if std::fs::write(&tmp, linhas.join("\n") + "\n").is_ok() {
+        let _ = std::fs::rename(&tmp, PERFIL_CPU);
+    }
+}
+
+/// Mede camadas típicas (3x3: 64->64 em 56x56, 256->256 em 14x14, 512->512 em
+/// 7x7) com N = 1, 2, 3, 4, 6, 8, 12, 16, ... até os núcleos lógicos e escolhe o
+/// menor N a até PERFIL_FOLGA do melhor tempo. Roda uma vez por modelo de CPU.
+fn calibrar(cpu: &str) -> Result<usize> {
+    let max = logicos();
+    let mut ns: Vec<usize> = vec![1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128].into_iter().filter(|&n| n <= max).collect();
+    if *ns.last().unwrap() != max {
+        ns.push(max);
+    }
+    eprintln!("[PAR] calibrando a CPU '{}' ({} núcleos lógicos), N = {:?}...", cpu, max, ns);
+    let t0 = std::time::Instant::now();
+    let camadas: [(u32, u32); 3] = [(64, 56), (256, 14), (512, 7)];
+    let mut dados = Vec::new();
+    let mut sem = 12345u32;
+    let mut rnd = move || { sem = sem.wrapping_mul(1103515245).wrapping_add(12345); ((sem >> 8) & 0xffff) as f32 / 32768.0 - 1.0 };
+    for &(c, hw) in camadas.iter() {
+        let w: Arc<Vec<f32>> = Arc::new((0..(c * c * 9) as usize).map(|_| rnd() * 0.05).collect());
+        let x: Vec<f32> = (0..(c * hw * hw) as usize).map(|_| rnd()).collect();
+        dados.push((c, hw, w, x));
+    }
+    let mut tempos = Vec::new();
+    for &n in ns.iter() {
+        let mut amostras = Vec::new();
+        for rep in 0..6 {
+            let t = std::time::Instant::now();
+            for (c, hw, w, x) in dados.iter() {
+                // 10/12: mesmo caminho das camadas reais (pesos guardados no
+                // trabalhador; a 1ª repetição, descartada, faz o load-weights)
+                let id = format!("calib:{}x{}", c, hw);
+                run_layer_n(Kind::Conv, [*c, *c, *hw, *hw, 3, 3, 1, 1, 1], 0.0, Arc::clone(w), Vec::new(), [vec![], vec![], vec![], vec![]], Arc::new(x.clone()), n, Some(&id))?;
+            }
+            if rep > 0 {
+                amostras.push(t.elapsed().as_secs_f64() * 1e3);
+            }
+        }
+        amostras.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let med = amostras[amostras.len() / 2];
+        eprintln!("[PAR]   N={:>3}: {:.2} ms", n, med);
+        tempos.push((n, med));
+    }
+    let melhor = tempos.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
+    let n = tempos.iter().find(|x| x.1 <= melhor * PERFIL_FOLGA).map(|x| x.0).unwrap_or(1);
+    perfil_gravar(cpu, n, &tempos);
+    eprintln!("[PAR] escolhido N={} (melhor {:.2} ms; folga {:.0}%) em {} ms; gravado em {}", n, melhor, (PERFIL_FOLGA - 1.0) * 100.0, t0.elapsed().as_millis(), PERFIL_CPU);
+    Ok(n)
+}
+
+fn kdir() -> String {
+    std::env::var("WASMORCH_PAR_DIR").unwrap_or_else(|_| "../components/kernel".to_string())
+}
+
+/// Um trabalhador: carrega os 4 kernels uma vez e atende fatias.
+fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
+    let mut cfg = Config::default();
+    cfg.wasm_component_model(true);
+    let engine = Engine::new(&cfg)?;
+    let mut linker: Linker<WState> = Linker::new(&engine);
+    wasmtime_wasi::p2::add_to_linker_sync(&mut linker)?;
+    let mut store = Store::new(&engine, WState { table: ResourceTable::new(), wasi: WasiCtxBuilder::new().inherit_stderr().build() });
+    let d = kdir();
+    let load = |p: &str| Component::from_file(&engine, format!("{}/{}", d, p)).map_err(|e| anyhow!("[PAR] kernel {}: {}", p, e));
+    let c1 = w_conv::WConv::instantiate(&mut store, &load("conv/convworld_component.wasm")?, &linker)?;
+    let c23 = w_convbn::WConvbn::instantiate(&mut store, &load("convbn/convbnworld_component.wasm")?, &linker)?;
+    let c24 = w_convbnrelu::WConvbnrelu::instantiate(&mut store, &load("convbnrelu/convbnreluworld_component.wasm")?, &linker)?;
+    let c25 = w_convbnsilu::WConvbnsilu::instantiate(&mut store, &load("convbnsilu/convbnsiluworld_component.wasm")?, &linker)?;
+    if id == 0 {
+        eprintln!("[PAR] trabalhadores prontos (kernels de {})", d);
+    }
+    let mut carregados: std::collections::HashSet<String> = std::collections::HashSet::new();
+    while let Ok(j) = rx.recv() {
+        let [co, ci, h, w, kh, kw, s, pd, g] = j.p;
+        if let Some(key) = j.wkey.as_deref() {
+            let input = j.input[j.in_off..j.in_off + j.in_len].to_vec();
+            let wsl = &j.weights[j.w_rng.0..j.w_rng.1];
+            let novo = !carregados.contains(key);
+            let [sc, be, me, va] = &j.bn;
+            macro_rules! img { ($m:ident, $w:ident) => { $m::exports::planner::$w::plan::Data { input, output: Vec::new(), reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 } }; }
+            let r: Result<Vec<f32>> = (|| -> Result<Vec<f32>> {
+                Ok(match j.kind {
+                    Kind::Conv => {
+                        let k = c1.planner_convworld_plan();
+                        if novo { k.call_load_weights(&mut store, key, wsl, &j.bias)?; }
+                        k.call_conv_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_conv, convworld))?.output
+                    }
+                    Kind::ConvBn => {
+                        let k = c23.planner_convbnworld_plan();
+                        if novo { k.call_load_weights(&mut store, key, j.eps, wsl, &j.bias, sc, be, me, va)?; }
+                        k.call_convbn_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_convbn, convbnworld))?.output
+                    }
+                    Kind::ConvBnRelu => {
+                        let k = c24.planner_convbnreluworld_plan();
+                        if novo { k.call_load_weights(&mut store, key, j.eps, wsl, &j.bias, sc, be, me, va)?; }
+                        k.call_convbnrelu_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_convbnrelu, convbnreluworld))?.output
+                    }
+                    Kind::ConvBnSilu => {
+                        let k = c25.planner_convbnsiluworld_plan();
+                        if novo { k.call_load_weights(&mut store, key, j.eps, wsl, &j.bias, sc, be, me, va)?; }
+                        k.call_convbnsilu_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_convbnsilu, convbnsiluworld))?.output
+                    }
+                })
+            })();
+            if r.is_ok() && novo {
+                carregados.insert(key.to_string());
+            }
+            let _ = j.reply.send((j.idx, r));
+            continue;
+        }
+        let input = j.input[j.in_off..j.in_off + j.in_len].to_vec();
+        let output = vec![0.0f32; j.out_len];
+        let [sc, be, me, va] = j.bn;
+        let r: Result<Vec<f32>> = (|| -> Result<Vec<f32>> {
+            Ok(match j.kind {
+                Kind::Conv => {
+                    use w_conv::exports::planner::convworld::plan::Data;
+                    let img = Data { input, output, reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                    c1.planner_convworld_plan().call_conv(&mut store, co, ci, h, w, kh, kw, s, pd, g, &j.weights[j.w_rng.0..j.w_rng.1], &j.bias, &img)?.output
+                }
+                Kind::ConvBn => {
+                    use w_convbn::exports::planner::convbnworld::plan::Data;
+                    let img = Data { input, output, reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                    c23.planner_convbnworld_plan().call_convbn(&mut store, co, ci, h, w, kh, kw, s, pd, g, j.eps, &j.weights[j.w_rng.0..j.w_rng.1], &j.bias, &sc, &be, &me, &va, &img)?.output
+                }
+                Kind::ConvBnRelu => {
+                    use w_convbnrelu::exports::planner::convbnreluworld::plan::Data;
+                    let img = Data { input, output, reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                    c24.planner_convbnreluworld_plan().call_convbnrelu(&mut store, co, ci, h, w, kh, kw, s, pd, g, j.eps, &j.weights[j.w_rng.0..j.w_rng.1], &j.bias, &sc, &be, &me, &va, &img)?.output
+                }
+                Kind::ConvBnSilu => {
+                    use w_convbnsilu::exports::planner::convbnsiluworld::plan::Data;
+                    let img = Data { input, output, reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                    c25.planner_convbnsiluworld_plan().call_convbnsilu(&mut store, co, ci, h, w, kh, kw, s, pd, g, j.eps, &j.weights[j.w_rng.0..j.w_rng.1], &j.bias, &sc, &be, &me, &va, &img)?.output
+                }
+            })
+        })();
+        let _ = j.reply.send((j.idx, r));
+    }
+    Ok(())
+}
+
+fn pool() -> &'static Pool {
+    POOL.get_or_init(|| {
+        let n = logicos();
+        eprintln!("[PAR] {} trabalhadores disponíveis (um por núcleo lógico; cópias isoladas do kernel)", n);
+        let mut tx = Vec::new();
+        for id in 0..n {
+            let (t, r) = mpsc::channel::<Job>();
+            std::thread::Builder::new()
+                .name(format!("par-conv-{}", id))
+                .spawn(move || {
+                    if let Err(e) = worker_loop(id, r) {
+                        eprintln!("[PAR] trabalhador {} parou: {:#}", id, e);
+                    }
+                })
+                .expect("thread do trabalhador");
+            tx.push(Mutex::new(t));
+        }
+        Pool { tx }
+    })
+}
+
+/// Reparte uma camada, espera as fatias e concatena (ordem dos canais).
+#[allow(clippy::too_many_arguments)]
+fn run_layer(kind: Kind, p: [u32; 9], eps: f32, weights: Vec<f32>, bias: Vec<f32>, bn: [Vec<f32>; 4], input: Vec<f32>) -> Result<Vec<f32>> {
+    run_layer_n(kind, p, eps, Arc::new(weights), bias, bn, Arc::new(input), par_n(), None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: Vec<f32>, bn: [Vec<f32>; 4], input: Arc<Vec<f32>>, nmax: usize, wid: Option<&str>) -> Result<Vec<f32>> {
+    let pool = pool();
+    let [co, ci, h, w, kh, kw, s, pd, g0] = p;
+    let g = g0.max(1);
+    let oh = (h + 2 * pd - kh) / s + 1;
+    let ow = (w + 2 * pd - kw) / s + 1;
+    let npix = (oh * ow) as usize;
+    let cout_pg = (co / g) as usize;
+    let cin_pg = (ci / g) as usize;
+    let k = cin_pg * (kh * kw) as usize;
+    let macs = co as u64 * k as u64 * npix as u64;
+    let hw = (h * w) as usize;
+    // unidades de divisão: 4 canais (groups = 1) ou um grupo inteiro (groups > 1)
+    let (unit, nunits) = if g == 1 { (4usize, (co as usize + 3) / 4) } else { (cout_pg, g as usize) };
+    let nw = if macs < PAR_MIN_MACS { 1 } else { nmax.min(pool.tx.len()).min(nunits).max(1) };
+    let (rtx, rrx) = mpsc::channel();
+    let per = (nunits + nw - 1) / nw;
+    let mut parts = 0usize;
+    for wi in 0..nw {
+        let u0 = wi * per;
+        let u1 = ((wi + 1) * per).min(nunits);
+        if u0 >= u1 {
+            break;
+        }
+        let c0 = (u0 * unit).min(co as usize);
+        let c1 = (u1 * unit).min(co as usize);
+        let sl = |v: &Vec<f32>| if v.is_empty() { Vec::new() } else { v[c0..c1].to_vec() };
+        let (pc_in, pg, in_off, in_len) = if g == 1 {
+            (ci, 1u32, 0usize, input.len())
+        } else {
+            ((u1 - u0) as u32 * cin_pg as u32, (u1 - u0) as u32, u0 * cin_pg * hw, (u1 - u0) * cin_pg * hw)
+        };
+        let job = Job {
+            kind,
+            p: [(c1 - c0) as u32, pc_in, h, w, kh, kw, s, pd, pg],
+            eps,
+            weights: Arc::clone(&weights),
+            w_rng: (c0 * k, c1 * k),
+            bias: sl(&bias),
+            bn: [sl(&bn[0]), sl(&bn[1]), sl(&bn[2]), sl(&bn[3])],
+            input: Arc::clone(&input),
+            in_off,
+            in_len,
+            out_len: (c1 - c0) * npix,
+            reply: rtx.clone(),
+            idx: wi,
+            wkey: wid.map(|w| format!("{}#{}-{}#{}", w, c0, c1, pg)),
+        };
+        pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
+        parts += 1;
+    }
+    drop(rtx);
+    let mut outs: Vec<Option<Vec<f32>>> = (0..parts).map(|_| None).collect();
+    for _ in 0..parts {
+        let (i, r) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+        outs[i] = Some(r?);
+    }
+    let mut out = Vec::with_capacity(co as usize * npix);
+    for o in outs.into_iter() {
+        out.extend_from_slice(&o.unwrap());
+    }
+    Ok(out)
+}
+
+// ---- pesos guardados por weight-id (10/12) ----------------------------------
+struct Camada {
+    eps: f32,
+    weights: Arc<Vec<f32>>,
+    bias: Vec<f32>,
+    bn: [Vec<f32>; 4],
+}
+static CAMADAS: OnceLock<Mutex<std::collections::HashMap<String, Arc<Camada>>>> = OnceLock::new();
+fn camadas() -> &'static Mutex<std::collections::HashMap<String, Arc<Camada>>> {
+    CAMADAS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+// chave = tipo + weight-id (o mesmo arquivo de pesos pode aparecer em tipos
+// diferentes de kernel, ex. conv num DFG e convbn noutro)
+fn guardar(kind: Kind, id: String, c: Camada) {
+    camadas().lock().unwrap().insert(format!("{:?}:{}", kind, id), Arc::new(c));
+}
+fn rodar_w(kind: Kind, id: &str, p: [u32; 9], input: Vec<f32>) -> Vec<f32> {
+    let id = &format!("{:?}:{}", kind, id);
+    let c = camadas().lock().unwrap().get(id.as_str()).cloned().unwrap_or_else(|| panic!("[PAR] weight-id sem load-weights: {}", id));
+    run_layer_n(kind, p, c.eps, Arc::clone(&c.weights), c.bias.clone(), c.bn.clone(), Arc::new(input), par_n(), Some(id))
+        .unwrap_or_else(|e| panic!("{:#}", e))
+}
+
+// ---- lado do grupo: implementação das 4 interfaces importadas ----------------
+pub struct ParHost;
+pub struct ParHostD;
+impl HasData for ParHostD {
+    type Data<'a> = ParHost;
+}
+
+macro_rules! host_bn {
+    ($m:ident, $fn:ident, $fnw:ident, $kind:expr) => {
+        impl bind::planner::$m::plan::Host for ParHost {
+            #[allow(clippy::too_many_arguments)]
+            fn load_weights(&mut self, weight_id: String, epsilon: f32, weights: Vec<f32>, bias: Vec<f32>,
+                            scale: Vec<f32>, beta: Vec<f32>, mean: Vec<f32>, var: Vec<f32>) {
+                guardar($kind, weight_id, Camada { eps: epsilon, weights: Arc::new(weights), bias, bn: [scale, beta, mean, var] });
+            }
+            #[allow(clippy::too_many_arguments)]
+            fn $fnw(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
+                    img: bind::planner::$m::plan::Data) -> bind::planner::$m::plan::Data {
+                let bind::planner::$m::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+                let out = rodar_w($kind, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input);
+                bind::planner::$m::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+            }
+            #[allow(clippy::too_many_arguments)]
+            fn $fn(&mut self, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32, epsilon: f32,
+                   weights: Vec<f32>, bias: Vec<f32>, scale: Vec<f32>, beta: Vec<f32>, mean: Vec<f32>, var: Vec<f32>,
+                   img: bind::planner::$m::plan::Data) -> bind::planner::$m::plan::Data {
+                // 09/12: a entrada NÃO volta ao grupo (o grupo só usa a saída; antes
+                // o kernel devolvia a entrada inteira, mais uma cópia por camada)
+                let bind::planner::$m::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+                let out = run_layer($kind, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], epsilon, weights, bias, [scale, beta, mean, var], input)
+                    .unwrap_or_else(|e| panic!("{:#}", e));
+                bind::planner::$m::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+            }
+        }
+    };
+}
+host_bn!(convbnworld, convbn, convbn_w, Kind::ConvBn);
+host_bn!(convbnreluworld, convbnrelu, convbnrelu_w, Kind::ConvBnRelu);
+host_bn!(convbnsiluworld, convbnsilu, convbnsilu_w, Kind::ConvBnSilu);
+
+impl bind::planner::convworld::plan::Host for ParHost {
+    fn load_weights(&mut self, weight_id: String, weights: Vec<f32>, bias: Vec<f32>) {
+        guardar(Kind::Conv, weight_id, Camada { eps: 0.0, weights: Arc::new(weights), bias, bn: [vec![], vec![], vec![], vec![]] });
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn conv_w(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
+              img: bind::planner::convworld::plan::Data) -> bind::planner::convworld::plan::Data {
+        let bind::planner::convworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+        let out = rodar_w(Kind::Conv, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input);
+        bind::planner::convworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+    fn conv(&mut self, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
+            weights: Vec<f32>, bias: Vec<f32>, img: bind::planner::convworld::plan::Data) -> bind::planner::convworld::plan::Data {
+        let bind::planner::convworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+        let e = Vec::new;
+        let out = run_layer(Kind::Conv, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], 0.0, weights, bias, [e(), e(), e(), e()], input)
+            .unwrap_or_else(|e| panic!("{:#}", e));
+        bind::planner::convworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+}
+
+/// Registra as 4 interfaces no linker do grupo e sobe os trabalhadores.
+pub fn add_to_linker<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    bind::planner::convworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::convbnworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::convbnreluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::convbnsiluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    let _ = pool();
+    let n = par_n();
+    eprintln!("[PAR] conv de CPU em {} trabalhadores por camada", n);
+    Ok(())
+}

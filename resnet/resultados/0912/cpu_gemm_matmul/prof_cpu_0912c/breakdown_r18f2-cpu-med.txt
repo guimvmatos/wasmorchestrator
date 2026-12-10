@@ -1,0 +1,44 @@
+
+=== r18f2-cpu-med: 3 requisições com perfil completo
+e2e no client: 172.32 (170.10–176.95) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.06 (0.04–0.17) ms    0.0%
+   client→handler (conexão + envio)                          0.16 (0.14–0.24) ms    0.1%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.03) ms    0.0%
+   handler serializa                                         0.01 (0.00–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.21 (0.15–0.24) ms    0.1%
+   caixa de entrada lê o quadro                              0.12 (0.11–0.30) ms    0.1%
+   fila da caixa de entrada                                  0.11 (0.01–0.13) ms    0.1%
+   grupo aceita a conexão                                    0.26 (0.25–0.34) ms    0.1%
+   grupo lê o quadro                                         0.17 (0.13–0.26) ms    0.1%
+   grupo decodifica                                          0.07 (0.05–0.07) ms    0.0%
+   passos do modelo                                    170.81 (168.76–174.94) ms   99.1%
+   grupo responde ao client                                  0.34 (0.14–0.34) ms    0.2%
+   resposta chega ao client                                  0.07 (0.01–0.08) ms    0.0%
+   client decodifica                                         0.01 (0.00–0.01) ms    0.0%
+
+2) Dentro dos passos (soma por requisição)
+   cpu: cálculo no kernel                              152.40 (151.77–154.09) ms   88.4%
+   cpu: cópia pelo ABI + travessia                        17.10 (15.69–19.50) ms    9.9%
+   cpu: resto do passo (monta Data, aloca saída)             0.94 (0.94–1.00) ms    0.5%
+   entre passos (fila, rota, log)                            0.36 (0.35–0.37) ms    0.2%
+   cpu: leitura de pesos (cache)                             0.00 (0.00–0.00) ms    0.0%
+
+3) Por tipo de operador (soma por requisição; ms)
+   convbnrelu cpu   passos   9  total    81.29   cálculo no kernel 74.11  cópia pelo ABI + travessia 6.86  resto do passo (monta Data, aloca saída) 0.32
+   convbn     cpu   passos  11  total    80.97   cálculo no kernel 73.68  cópia pelo ABI + travessia 7.14  resto do passo (monta Data, aloca saída) 0.17
+   maxpool    cpu   passos   1  total     5.70   cálculo no kernel 4.18  cópia pelo ABI + travessia 1.19  resto do passo (monta Data, aloca saída) 0.34
+   addrelu    cpu   passos   8  total     1.81   cálculo no kernel 0.29  cópia pelo ABI + travessia 1.42  resto do passo (monta Data, aloca saída) 0.10
+   gemm       cpu   passos   1  total     0.39   cálculo no kernel 0.07  cópia pelo ABI + travessia 0.32
+   gap        cpu   passos   1  total     0.04   cálculo no kernel 0.01  cópia pelo ABI + travessia 0.03
+   flatten    cpu   passos   1  total     0.01   cópia pelo ABI + travessia 0.01
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  0.602 MB     0.116 ms     5191.0 MB/s  (n=3)
+   caixa de entrada → grupo                             0.602 MB     0.076 ms     7923.1 MB/s  (n=3)
+   grupo → client (write)                               0.004 MB     0.036 ms      112.3 MB/s  (n=3)
+   client → handler                                     0.602 MB     0.158 ms     3810.9 MB/s  (n=3)
+   handler → caixa de entrada (connect+write+ack)       0.602 MB     0.404 ms     1490.5 MB/s  (n=3)
+   ABI host↔kernel (CPU)                                2.408 MB     0.358 ms     6669.8 MB/s  (n=96)

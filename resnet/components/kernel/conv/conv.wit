@@ -15,6 +15,12 @@ interface plan {
   
     conv: func(c-out: u32, c-in: u32, h-in: u32, w-in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32, weights: list<f32>, bias: list<f32>, img: data) -> data;
     
+
+    // 10/12: pesos uma vez só (como nas variantes GPU). load-weights guarda os
+    // pesos sob weight-id; conv-w usa os guardados e só recebe a entrada.
+    // conv-w devolve a entrada VAZIA e cria a saída (img.output pode vir vazio).
+    load-weights: func(weight-id: string, weights: list<f32>, bias: list<f32>);
+    conv-w: func(weight-id: string, c-out: u32, c-in: u32, h-in: u32, w-in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32, img: data) -> data;
 }
 
 world convworld {

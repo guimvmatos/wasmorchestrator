@@ -1764,6 +1764,58 @@ def generate_wkg_toml(active_kernel_ids, variant_map):
 """
 
 
+# 10/12: conv de CPU (1, 23, 24, 25) com pesos UMA vez por camada, como nas
+# variantes GPU: load-weights(weight-id, pesos...) na 1ª vez em que o grupo
+# executa a camada; depois só <kernel>-w(weight-id, ..., entrada). A saída vai
+# vazia (o kernel cria) e a entrada não volta. Antes, os pesos de cada camada
+# atravessavam a fronteira do componente em TODA inferência (R18: 45 MB).
+# Vale com e sem o modo paralelo (WASMORCH_PAR_CONV=1: o runtime guarda).
+def _cpu_w_code(k, world, fn, bn):
+    loads = """                    let weights = load_weights_file_cached(&p.weight_path);
+                    let bias = load_weights_file_cached(&p.bias_path);"""
+    args = "weights.as_slice(), bias.as_slice()"
+    if bn:
+        loads += """
+                    let scale = load_weights_file_cached(&p.scale_path);
+                    let beta  = load_weights_file_cached(&p.beta_path);
+                    let mean  = load_weights_file_cached(&p.mean_path);
+                    let var   = load_weights_file_cached(&p.var_path);"""
+        args = "p.epsilon, weights.as_slice(), bias.as_slice(), scale.as_slice(), beta.as_slice(), mean.as_slice(), var.as_slice()"
+    return f"""                {k} => {{
+                    // 10/12: pesos uma vez só por camada (weight-id = caminho do arquivo de pesos)
+                    thread_local! {{
+                        static CARREGADOS_{k}: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }}
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_{k}.with(|c| !c.borrow().contains(&wid)) {{
+{loads}
+                        bindings::planner::{world}::plan::load_weights(&wid, {args});
+                        CARREGADOS_{k}.with(|c| {{ c.borrow_mut().insert(wid.clone()); }});
+                    }}
+                    let conv_groups = if p.groups == 0 {{ 1 }} else {{ p.groups }};
+                    let data = bindings::planner::{world}::plan::Data {{
+                        input: current_input,
+                        output: Vec::new(),
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    }};
+                    prof_call_t0();
+                    let res = bindings::planner::{world}::plan::{fn}_w(
+                        &wid, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, conv_groups, &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
+                }},"""
+for _k, _w, _f, _bn in ((1, "convworld", "conv", False), (23, "convbnworld", "convbn", True),
+                        (24, "convbnreluworld", "convbnrelu", True), (25, "convbnsiluworld", "convbnsilu", True)):
+    KERNELS[_k]["rust_match_variants"]["cpu"] = _cpu_w_code(_k, _w, _f, _bn)
+
+
 def generate_lib_rs(active_kernel_ids, variant_map):
     # active_kernel_ids também define LOCAL_KERNELS, usado só para rotular
     # o log (dispatch local/network) — não afeta o roteamento em si.
@@ -2914,6 +2966,15 @@ def main():
     _lane, _extras = lane_plan(kernel_ids, variant_map)
     plug_list = [(k, KERNELS[k]["variants"][variant_map[k]]["wasm_path"], KERNELS[k]["name"], variant_map[k]) for k in kernel_ids]
     plug_list += [(k, EXTRA_GPU[k]["wasm_path"], EXTRA_GPU[k]["name"], "gpu") for k in _extras]
+    # 09/12 (opção C): com WASMORCH_PAR_CONV=1 os kernels de conv de CPU (1, 23,
+    # 24, 25) ficam FORA da composição: o grupo importa essas interfaces e o
+    # runtime as implementa repartindo cada camada entre N cópias isoladas do
+    # mesmo kernel, uma por thread (wasi-gfx-runtime/examples/runtime/src/par_conv.rs).
+    if os.environ.get("WASMORCH_PAR_CONV") == "1":
+        _par = [k for (k, _, _, v) in plug_list if k in (1, 23, 24, 25) and v == "cpu"]
+        plug_list = [x for x in plug_list if not (x[0] in (1, 23, 24, 25) and x[3] == "cpu")]
+        if _par:
+            print(f"[*] WASMORCH_PAR_CONV=1: conv de CPU {_par} fica no runtime (paralela), fora da composição")
 
     for idx, (k, k_rel, k_name, variant) in enumerate(plug_list):
         k_wasm_path = os.path.normpath(os.path.join(comp_dir, k_rel))

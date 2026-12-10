@@ -1,12 +1,12 @@
 [overrides]
-"planner:convworld" = { path = "../../../kernel/conv_gpu/wit" }
-"planner:bnworld" = { path = "../../../kernel/bn_gpu/wit" }
+"planner:convworld" = { path = "../../../kernel/conv/" }
+"planner:bnworld" = { path = "../../../kernel/bn/" }
 "planner:reluworld" = { path = "../../../kernel/relu/" }
-"planner:maxpoolworld" = { path = "../../../kernel/maxpool_gpu/wit" }
+"planner:maxpoolworld" = { path = "../../../kernel/maxpool/" }
 "planner:addworld" = { path = "../../../kernel/add/" }
-"planner:gapworld" = { path = "../../../kernel/gap_gpu/wit" }
+"planner:gapworld" = { path = "../../../kernel/gap/" }
 "planner:flattenworld" = { path = "../../../kernel/flatten/" }
-"planner:gemmworld" = { path = "../../../kernel/gemm_gpu/wit" }
+"planner:gemmworld" = { path = "../../../kernel/gemm/" }
 "planner:dropoutworld" = { path = "../../../kernel/dropout/" }
 "planner:sigmoidworld" = { path = "../../../kernel/sigmoid/" }
 "planner:mulworld" = { path = "../../../kernel/mul/" }
@@ -21,9 +21,7 @@
 "planner:subworld" = { path = "../../../kernel/sub/" }
 "planner:divworld" = { path = "../../../kernel/div/" }
 "planner:softmaxworld" = { path = "../../../kernel/softmax/" }
-"planner:convbnworld" = { path = "../../../kernel/convbn_gpu/wit" }
-"planner:convbnreluworld" = { path = "../../../kernel/convbnrelu_gpu/wit" }
-"planner:convbnsiluworld" = { path = "../../../kernel/convbnsilu_gpu/wit" }
+"planner:convbnworld" = { path = "../../../kernel/convbn/" }
+"planner:convbnreluworld" = { path = "../../../kernel/convbnrelu/" }
+"planner:convbnsiluworld" = { path = "../../../kernel/convbnsilu/" }
 "planner:addreluworld" = { path = "../../../kernel/addrelu/" }
-"planner:opsgpuworld" = { path = "../../../kernel/ops_gpu/wit" }
-"wasi-gfx-runtime:wasi-webgpu" = { path = "../../../../../wasi-gfx-runtime/crates/wasi-webgpu-wasmtime/wit/" }

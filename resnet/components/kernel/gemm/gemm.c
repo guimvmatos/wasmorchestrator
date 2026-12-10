@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <math.h>
 #include <string.h>
+#include "../cpu_common/gemm_cpu.h" // 09/12
 #include "gemmworld.h"
 
 void exports_planner_gemmworld_plan_gemm(uint32_t in_features, uint32_t out_features, gemmworld_list_f32_t *weights, gemmworld_list_f32_t *bias, exports_planner_gemmworld_plan_data_t *result_container, exports_planner_gemmworld_plan_data_t *ret) {
@@ -21,17 +22,8 @@ void exports_planner_gemmworld_plan_gemm(uint32_t in_features, uint32_t out_feat
     const float *w_ptr = weights->ptr;
     const float *b_ptr = bias->ptr;
 
-    // Y[i] = dot(A, B_row[i]) + C[i]
-    for (uint32_t i = 0; i < out_features; ++i) {
-        float sum = b_ptr[i];
-        uint32_t w_offset = i * in_features;
-
-        for (uint32_t j = 0; j < in_features; ++j) {
-            sum += input_ptr[j] * w_ptr[w_offset + j];
-        }
-
-        out_buf[i] = sum;
-    }
+    // Y[i] = dot(A, B_row[i]) + C[i] — 09/12: vetorizado (cpu_common/gemm_cpu.h)
+    gemv_cpu(w_ptr, input_ptr, bias->len > 0 ? b_ptr : NULL, out_buf, in_features, out_features);
 
     ret->input.ptr = result_container->input.ptr;
     ret->input.len = result_container->input.len;

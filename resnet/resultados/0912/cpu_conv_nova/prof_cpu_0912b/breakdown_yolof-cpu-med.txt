@@ -1,0 +1,52 @@
+
+=== yolof-cpu-med: 3 requisições com perfil completo
+e2e no client: 431.71 (427.53–432.33) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.45 (0.41–1.41) ms    0.1%
+   client→handler (conexão + envio)                          1.18 (1.16–1.19) ms    0.3%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.02) ms    0.0%
+   handler serializa                                         0.01 (0.01–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.26 (0.17–0.32) ms    0.1%
+   caixa de entrada lê o quadro                              1.19 (1.18–1.38) ms    0.3%
+   fila da caixa de entrada                                  0.12 (0.07–0.13) ms    0.0%
+   grupo aceita a conexão                                    0.43 (0.40–0.66) ms    0.1%
+   grupo lê o quadro                                         1.37 (1.28–1.37) ms    0.3%
+   grupo decodifica                                          0.61 (0.61–0.63) ms    0.1%
+   passos do modelo                                    422.30 (419.81–424.86) ms   97.8%
+   grupo responde ao client                                  1.01 (1.01–1.03) ms    0.2%
+   resposta chega ao client                                 0.40 (-0.03–0.49) ms    0.1%
+   client decodifica                                         0.89 (0.80–0.94) ms    0.2%
+
+2) Dentro dos passos (soma por requisição)
+   cpu: cálculo no kernel                              354.00 (352.04–355.83) ms   82.0%
+   cpu: cópia pelo ABI + travessia                        55.11 (54.74–55.44) ms   12.8%
+   entre passos (fila, rota, log)                            7.74 (7.68–7.92) ms    1.8%
+   cpu: resto do passo (monta Data, aloca saída)             5.48 (5.28–5.66) ms    1.3%
+   cpu: leitura de pesos (cache)                             0.01 (0.01–0.02) ms    0.0%
+
+3) Por tipo de operador (soma por requisição; ms)
+   convbnsilu cpu   passos  87  total   334.88   leitura de pesos (cache) 0.01  cálculo no kernel 296.32  cópia pelo ABI + travessia 35.30  resto do passo (monta Data, aloca saída) 3.19
+   matmul     cpu   passos   4  total    25.16   cálculo no kernel 24.23  cópia pelo ABI + travessia 0.83  resto do passo (monta Data, aloca saída) 0.11
+   conv       cpu   passos  15  total    12.98   cálculo no kernel 10.23  cópia pelo ABI + travessia 2.53  resto do passo (monta Data, aloca saída) 0.22
+   concat     cpu   passos  23  total    10.41   cálculo no kernel 2.40  cópia pelo ABI + travessia 7.32  resto do passo (monta Data, aloca saída) 0.68
+   transpose  cpu   passos   4  total     9.22   cálculo no kernel 8.11  cópia pelo ABI + travessia 1.00  resto do passo (monta Data, aloca saída) 0.11
+   maxpool    cpu   passos   3  total     5.66   cálculo no kernel 5.33  cópia pelo ABI + travessia 0.29  resto do passo (monta Data, aloca saída) 0.03
+   add        cpu   passos  22  total     3.51   cálculo no kernel 0.54  cópia pelo ABI + travessia 2.74  resto do passo (monta Data, aloca saída) 0.25
+   sigmoid    cpu   passos   1  total     3.23   cálculo no kernel 1.63  cópia pelo ABI + travessia 1.26  resto do passo (monta Data, aloca saída) 0.35
+   softmax    cpu   passos   2  total     3.23   cálculo no kernel 2.11  cópia pelo ABI + travessia 0.94  resto do passo (monta Data, aloca saída) 0.17
+   resize     cpu   passos   2  total     3.10   cálculo no kernel 2.19  cópia pelo ABI + travessia 0.86  resto do passo (monta Data, aloca saída) 0.05
+   reshape    cpu   passos  12  total     1.95   cálculo no kernel 0.29  cópia pelo ABI + travessia 1.43  resto do passo (monta Data, aloca saída) 0.25
+   slice      cpu   passos   2  total     0.32   cálculo no kernel 0.23  cópia pelo ABI + travessia 0.08  resto do passo (monta Data, aloca saída) 0.01
+   mul        cpu   passos   3  total     0.25   cálculo no kernel 0.11  cópia pelo ABI + travessia 0.12  resto do passo (monta Data, aloca saída) 0.01
+   sub        cpu   passos   2  total     0.12   cálculo no kernel 0.04  cópia pelo ABI + travessia 0.06  resto do passo (monta Data, aloca saída) 0.01
+   div        cpu   passos   1  total     0.06   cálculo no kernel 0.02  cópia pelo ABI + travessia 0.03  resto do passo (monta Data, aloca saída) 0.01
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  4.915 MB     1.191 ms     4127.0 MB/s  (n=3)
+   caixa de entrada → grupo                             4.915 MB     1.209 ms     4065.5 MB/s  (n=3)
+   grupo → client (write)                               2.822 MB     0.538 ms     5246.2 MB/s  (n=3)
+   client → handler                                     4.915 MB     1.179 ms     4169.0 MB/s  (n=3)
+   handler → caixa de entrada (connect+write+ack)       4.915 MB     1.523 ms     3227.3 MB/s  (n=3)
+   ABI host↔kernel (CPU)                                1.360 MB     0.153 ms     8957.2 MB/s  (n=549)

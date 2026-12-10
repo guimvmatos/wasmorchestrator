@@ -1,0 +1,55 @@
+package planner:convbnsiluworld;
+
+// 08/12: Conv (+ BatchNormalization opcional) + SiLU fundidos (kernel_type 25).
+// O exportador detecta Conv [-> BN] -> SiLU (Sigmoid+Mul, já fundidos no 12) e
+// emite UM passo deste tipo. Sem BN, scale/beta/mean/var chegam vazios.
+//
+// Recebe os pesos ORIGINAIS do Conv (weights/bias) e os 4 tensores do BN;
+// o BN é aplicado no epílogo de cada saída, sem reescrever pesos:
+//   a = scale / sqrt(var + eps);  b = beta - mean * a
+//   v = (sum_conv + bias) * a + b;  out = v / (1 + exp(-v))
+interface plan {
+
+    record data {
+        input: list<f32>,
+        output: list<f32>,
+        reply-to: string,
+        kernels: list<u8>,
+        current-kernel: u32,
+        request: u32,
+        from-step: u32,
+    model-id: u32
+    }
+
+    convbnsilu: func(
+        c-out: u32,
+        c-in: u32,
+        h-in: u32,
+        w-in: u32,
+        kh: u32,
+        kw: u32,
+        stride: u32,
+        padding: u32,
+        groups: u32,
+        epsilon: f32,
+        weights: list<f32>,
+        bias: list<f32>,
+        scale: list<f32>,
+        beta: list<f32>,
+        mean: list<f32>,
+        var: list<f32>,
+        img: data
+    ) -> data;
+
+    // 10/12: pesos uma vez só (como nas variantes GPU). load-weights guarda os
+    // pesos (e já calcula a/b do BN) sob weight-id; convbnsilu-w usa os guardados e
+    // só recebe a entrada. Devolve a entrada VAZIA e cria a saída.
+    load-weights: func(weight-id: string, epsilon: f32, weights: list<f32>, bias: list<f32>, scale: list<f32>, beta: list<f32>, mean: list<f32>, var: list<f32>);
+    convbnsilu-w: func(weight-id: string, c-out: u32, c-in: u32, h-in: u32, w-in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32, img: data) -> data;
+}
+
+world convbnsiluworld {
+
+    export plan;
+
+}

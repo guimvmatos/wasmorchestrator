@@ -1,0 +1,132 @@
+
+=== r18f2-cpu-semmed: 0 requisições com perfil completo (5 sem handler/grupo)
+e2e no client: 170.74 (169.32–172.20) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== r50f2-cpu-semmed: 0 requisições com perfil completo (5 sem handler/grupo)
+e2e no client: 359.66 (357.91–368.36) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== vggf-cpu-semmed: 0 requisições com perfil completo (5 sem handler/grupo)
+e2e no client: 1349.35 (1339.96–1357.44) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== yolof-cpu-semmed: 0 requisições com perfil completo (5 sem handler/grupo)
+e2e no client: 426.53 (423.66–429.56) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+
+2) Dentro dos passos (soma por requisição)
+
+3) Por tipo de operador (soma por requisição; ms)
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+
+=== r18f2-cpu-med: 3 requisições com perfil completo
+e2e no client: 170.73 (170.52–170.80) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.07 (0.04–0.21) ms    0.0%
+   client→handler (conexão + envio)                          0.26 (0.15–0.26) ms    0.2%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.01) ms    0.0%
+   handler serializa                                         0.01 (0.01–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.20 (0.20–0.24) ms    0.1%
+   caixa de entrada lê o quadro                              0.14 (0.12–0.26) ms    0.1%
+   fila da caixa de entrada                                  0.06 (0.05–0.12) ms    0.0%
+   grupo aceita a conexão                                    0.45 (0.39–0.59) ms    0.3%
+   grupo lê o quadro                                         0.16 (0.14–0.17) ms    0.1%
+   grupo decodifica                                          0.05 (0.05–0.07) ms    0.0%
+   passos do modelo                                    168.95 (168.88–169.12) ms   99.0%
+   grupo responde ao client                                  0.16 (0.14–0.19) ms    0.1%
+   resposta chega ao client                                 0.01 (-0.01–0.08) ms    0.0%
+   client decodifica                                         0.01 (0.00–0.01) ms    0.0%
+
+2) Dentro dos passos (soma por requisição)
+   cpu: cálculo no kernel                              152.29 (152.12–152.39) ms   89.2%
+   cpu: cópia pelo ABI + travessia                        15.48 (15.37–15.53) ms    9.1%
+   cpu: resto do passo (monta Data, aloca saída)             0.83 (0.82–0.97) ms    0.5%
+   entre passos (fila, rota, log)                            0.38 (0.38–0.39) ms    0.2%
+   cpu: leitura de pesos (cache)                             0.00 (0.00–0.00) ms    0.0%
+
+3) Por tipo de operador (soma por requisição; ms)
+   convbn     cpu   passos  11  total    80.71   cálculo no kernel 73.74  cópia pelo ABI + travessia 6.82  resto do passo (monta Data, aloca saída) 0.18
+   convbnrelu cpu   passos   9  total    80.12   cálculo no kernel 73.83  cópia pelo ABI + travessia 6.00  resto do passo (monta Data, aloca saída) 0.28
+   maxpool    cpu   passos   1  total     5.47   cálculo no kernel 4.24  cópia pelo ABI + travessia 0.99  resto do passo (monta Data, aloca saída) 0.24
+   addrelu    cpu   passos   8  total     1.63   cálculo no kernel 0.26  cópia pelo ABI + travessia 1.24  resto do passo (monta Data, aloca saída) 0.11
+   gemm       cpu   passos   1  total     0.53   cálculo no kernel 0.20  cópia pelo ABI + travessia 0.32
+   gap        cpu   passos   1  total     0.04   cálculo no kernel 0.01  cópia pelo ABI + travessia 0.03
+   flatten    cpu   passos   1  total     0.01   cópia pelo ABI + travessia 0.01
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  0.602 MB     0.138 ms     4363.4 MB/s  (n=3)
+   caixa de entrada → grupo                             0.602 MB     0.073 ms     8248.7 MB/s  (n=3)
+   grupo → client (write)                               0.004 MB     0.032 ms      126.3 MB/s  (n=3)
+   client → handler                                     0.602 MB     0.260 ms     2315.9 MB/s  (n=3)
+   handler → caixa de entrada (connect+write+ack)       0.602 MB     0.395 ms     1524.4 MB/s  (n=3)
+   ABI host↔kernel (CPU)                                2.408 MB     0.322 ms     7428.8 MB/s  (n=96)
+
+=== r50f2-cpu-med: 3 requisições com perfil completo
+e2e no client: 356.13 (355.74–357.14) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.07 (0.06–0.27) ms    0.0%
+   client→handler (conexão + envio)                          0.26 (0.26–0.27) ms    0.1%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.01) ms    0.0%
+   handler serializa                                         0.01 (0.01–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.18 (0.16–0.28) ms    0.1%
+   caixa de entrada lê o quadro                              0.13 (0.08–0.13) ms    0.0%
+   fila da caixa de entrada                                  0.05 (0.05–0.12) ms    0.0%
+   grupo aceita a conexão                                    0.23 (0.21–0.43) ms    0.1%
+   grupo lê o quadro                                         0.14 (0.14–0.15) ms    0.0%
+   grupo decodifica                                          0.05 (0.04–0.05) ms    0.0%
+   passos do modelo                                    354.77 (354.47–355.38) ms   99.6%
+   grupo responde ao client                                  0.17 (0.17–0.19) ms    0.0%
+   resposta chega ao client                                -0.01 (-0.03–0.01) ms   -0.0%
+   client decodifica                                         0.01 (0.00–0.01) ms    0.0%
+
+2) Dentro dos passos (soma por requisição)
+   cpu: cálculo no kernel                              300.01 (299.85–300.23) ms   84.2%
+   cpu: cópia pelo ABI + travessia                        48.93 (48.91–49.21) ms   13.7%
+   cpu: resto do passo (monta Data, aloca saída)             4.04 (3.95–4.08) ms    1.1%
+   entre passos (fila, rota, log)                            1.80 (1.74–1.85) ms    0.5%
+   cpu: leitura de pesos (cache)                             0.01 (0.01–0.01) ms    0.0%
+
+3) Por tipo de operador (soma por requisição; ms)
+   convbnrelu cpu   passos  33  total   231.47   leitura de pesos (cache) 0.01  cálculo no kernel 209.09  cópia pelo ABI + travessia 21.51  resto do passo (monta Data, aloca saída) 0.88
+   convbn     cpu   passos  20  total   100.15   cálculo no kernel 83.27  cópia pelo ABI + travessia 15.30  resto do passo (monta Data, aloca saída) 1.57
+   addrelu    cpu   passos  16  total    13.15   cálculo no kernel 2.35  cópia pelo ABI + travessia 9.63  resto do passo (monta Data, aloca saída) 1.17
+   maxpool    cpu   passos   1  total     5.68   cálculo no kernel 4.27  cópia pelo ABI + travessia 1.06  resto do passo (monta Data, aloca saída) 0.35
+   gemm       cpu   passos   1  total     2.12   cálculo no kernel 0.88  cópia pelo ABI + travessia 1.24
+   gap        cpu   passos   1  total     0.15   cálculo no kernel 0.02  cópia pelo ABI + travessia 0.12  resto do passo (monta Data, aloca saída) 0.01
+   flatten    cpu   passos   1  total     0.01   cópia pelo ABI + travessia 0.01
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  0.602 MB     0.127 ms     4741.4 MB/s  (n=3)
+   caixa de entrada → grupo                             0.602 MB     0.089 ms     6765.8 MB/s  (n=3)
+   grupo → client (write)                               0.004 MB     0.038 ms      106.4 MB/s  (n=3)
+   client → handler                                     0.602 MB     0.261 ms     2307.0 MB/s  (n=3)
+   handler → caixa de entrada (connect+write+ack)       0.602 MB     0.374 ms     1610.0 MB/s  (n=3)
+   ABI host↔kernel (CPU)                                3.914 MB     0.504 ms     7351.1 MB/s  (n=219)

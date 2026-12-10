@@ -40,6 +40,12 @@ interface plan {
         var: list<f32>,
         img: data
     ) -> data;
+
+    // 10/12: pesos uma vez só (como nas variantes GPU). load-weights guarda os
+    // pesos (e já calcula a/b do BN) sob weight-id; convbnsilu-w usa os guardados e
+    // só recebe a entrada. Devolve a entrada VAZIA e cria a saída.
+    load-weights: func(weight-id: string, epsilon: f32, weights: list<f32>, bias: list<f32>, scale: list<f32>, beta: list<f32>, mean: list<f32>, var: list<f32>);
+    convbnsilu-w: func(weight-id: string, c-out: u32, c-in: u32, h-in: u32, w-in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32, img: data) -> data;
 }
 
 world convbnsiluworld {

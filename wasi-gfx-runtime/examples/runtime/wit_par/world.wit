@@ -1,0 +1,16 @@
+package wasmorch:par;
+
+// 09/12: convolução de CPU em paralelo pelo runtime (opção C).
+// host: o grupo importa as 4 interfaces de conv (não plugadas na composição);
+// o runtime as implementa repartindo cada camada entre N cópias isoladas do
+// MESMO componente de kernel (w-*), uma por thread.
+world host {
+    import planner:convworld/plan;
+    import planner:convbnworld/plan;
+    import planner:convbnreluworld/plan;
+    import planner:convbnsiluworld/plan;
+}
+world w-conv { export planner:convworld/plan; }
+world w-convbn { export planner:convbnworld/plan; }
+world w-convbnrelu { export planner:convbnreluworld/plan; }
+world w-convbnsilu { export planner:convbnsiluworld/plan; }

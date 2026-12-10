@@ -39,6 +39,41 @@ void __wasm_export_exports_planner_convworld_plan_conv_post_return(uint8_t * arg
   }
 }
 
+
+__attribute__((__weak__, __export_name__("cabi_post_planner:convworld/plan#conv-w")))
+void __wasm_export_exports_planner_convworld_plan_conv_w_post_return(uint8_t * arg0) {
+  size_t len = *((size_t*) (arg0 + sizeof(void*)));
+  if (len > 0) {
+    uint8_t *ptr = *((uint8_t **) (arg0 + 0));
+    for (size_t i = 0; i < len; i++) {
+      uint8_t *base = ptr + i * 4;
+      (void) base;
+    }
+    free(ptr);
+  }
+  size_t len0 = *((size_t*) (arg0 + (3*sizeof(void*))));
+  if (len0 > 0) {
+    uint8_t *ptr1 = *((uint8_t **) (arg0 + (2*sizeof(void*))));
+    for (size_t i2 = 0; i2 < len0; i2++) {
+      uint8_t *base = ptr1 + i2 * 4;
+      (void) base;
+    }
+    free(ptr1);
+  }
+  if ((*((size_t*) (arg0 + (5*sizeof(void*))))) > 0) {
+    free(*((uint8_t **) (arg0 + (4*sizeof(void*)))));
+  }
+  size_t len3 = *((size_t*) (arg0 + (7*sizeof(void*))));
+  if (len3 > 0) {
+    uint8_t *ptr4 = *((uint8_t **) (arg0 + (6*sizeof(void*))));
+    for (size_t i5 = 0; i5 < len3; i5++) {
+      uint8_t *base = ptr4 + i5 * 1;
+      (void) base;
+    }
+    free(ptr4);
+  }
+}
+
 // Canonical ABI intrinsics
 
 __attribute__((__weak__, __export_name__("cabi_realloc")))
@@ -125,6 +160,46 @@ uint8_t * __wasm_export_exports_planner_convworld_plan_conv(uint8_t * arg) {
   };
   exports_planner_convworld_plan_data_t ret;
   exports_planner_convworld_plan_conv((uint32_t) (*((int32_t*) (arg + 0))), (uint32_t) (*((int32_t*) (arg + 4))), (uint32_t) (*((int32_t*) (arg + 8))), (uint32_t) (*((int32_t*) (arg + 12))), (uint32_t) (*((int32_t*) (arg + 16))), (uint32_t) (*((int32_t*) (arg + 20))), (uint32_t) (*((int32_t*) (arg + 24))), (uint32_t) (*((int32_t*) (arg + 28))), (uint32_t) (*((int32_t*) (arg + 32))), &arg0, &arg1, &arg2, &ret);
+  free(arg);
+  uint8_t *ptr = (uint8_t *) &RET_AREA;
+  *((size_t*)(ptr + sizeof(void*))) = ((ret).input).len;
+  *((uint8_t **)(ptr + 0)) = (uint8_t *) ((ret).input).ptr;
+  *((size_t*)(ptr + (3*sizeof(void*)))) = ((ret).output).len;
+  *((uint8_t **)(ptr + (2*sizeof(void*)))) = (uint8_t *) ((ret).output).ptr;
+  *((size_t*)(ptr + (5*sizeof(void*)))) = ((ret).reply_to).len;
+  *((uint8_t **)(ptr + (4*sizeof(void*)))) = (uint8_t *) ((ret).reply_to).ptr;
+  *((size_t*)(ptr + (7*sizeof(void*)))) = ((ret).kernels).len;
+  *((uint8_t **)(ptr + (6*sizeof(void*)))) = (uint8_t *) ((ret).kernels).ptr;
+  *((int32_t*)(ptr + (8*sizeof(void*)))) = (int32_t) ((ret).current_kernel);
+  *((int32_t*)(ptr + (4+8*sizeof(void*)))) = (int32_t) ((ret).request);
+  *((int32_t*)(ptr + (8+8*sizeof(void*)))) = (int32_t) ((ret).from_step);
+  *((int32_t*)(ptr + (12+8*sizeof(void*)))) = (int32_t) ((ret).model_id);
+  return ptr;
+}
+
+__attribute__((__export_name__("planner:convworld/plan#load-weights")))
+void __wasm_export_exports_planner_convworld_plan_load_weights(uint8_t * arg, size_t arg0, uint8_t * arg1, size_t arg2, uint8_t * arg3, size_t arg4) {
+  convworld_string_t arg5 = (convworld_string_t) { (uint8_t*)(arg), (arg0) };
+  convworld_list_f32_t arg6 = (convworld_list_f32_t) { (float*)(arg1), (arg2) };
+  convworld_list_f32_t arg7 = (convworld_list_f32_t) { (float*)(arg3), (arg4) };
+  exports_planner_convworld_plan_load_weights(&arg5, &arg6, &arg7);
+}
+
+__attribute__((__export_name__("planner:convworld/plan#conv-w")))
+uint8_t * __wasm_export_exports_planner_convworld_plan_conv_w(uint8_t * arg) {
+  convworld_string_t arg0 = (convworld_string_t) { (uint8_t*)(*((uint8_t **) (arg + 0))), (*((size_t*) (arg + sizeof(void*)))) };
+  exports_planner_convworld_plan_data_t arg1 = (exports_planner_convworld_plan_data_t) {
+    (convworld_list_f32_t) (convworld_list_f32_t) { (float*)(*((uint8_t **) (arg + (32+3*sizeof(void*))))), (*((size_t*) (arg + (32+4*sizeof(void*))))) },
+    (convworld_list_f32_t) (convworld_list_f32_t) { (float*)(*((uint8_t **) (arg + (32+5*sizeof(void*))))), (*((size_t*) (arg + (32+6*sizeof(void*))))) },
+    (convworld_string_t) (convworld_string_t) { (uint8_t*)(*((uint8_t **) (arg + (32+7*sizeof(void*))))), (*((size_t*) (arg + (32+8*sizeof(void*))))) },
+    (convworld_list_u8_t) (convworld_list_u8_t) { (uint8_t*)(*((uint8_t **) (arg + (32+9*sizeof(void*))))), (*((size_t*) (arg + (32+10*sizeof(void*))))) },
+    (uint32_t) (uint32_t) (*((int32_t*) (arg + (32+11*sizeof(void*))))),
+    (uint32_t) (uint32_t) (*((int32_t*) (arg + (36+11*sizeof(void*))))),
+    (uint32_t) (uint32_t) (*((int32_t*) (arg + (40+11*sizeof(void*))))),
+    (uint32_t) (uint32_t) (*((int32_t*) (arg + (44+11*sizeof(void*))))),
+  };
+  exports_planner_convworld_plan_data_t ret;
+  exports_planner_convworld_plan_conv_w(&arg0, (uint32_t) (*((int32_t*) (arg + (2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (4+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (8+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (12+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (16+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (20+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (24+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (28+2*sizeof(void*))))), (uint32_t) (*((int32_t*) (arg + (32+2*sizeof(void*))))), &arg1, &ret);
   free(arg);
   uint8_t *ptr = (uint8_t *) &RET_AREA;
   *((size_t*)(ptr + sizeof(void*))) = ((ret).input).len;

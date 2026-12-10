@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include "../cpu_common/gemm_cpu.h" // 09/12
 #include "matmulworld.h"
 
 // MatMul em lote (batched) com broadcasting de batch dims, seguindo a
@@ -84,15 +85,8 @@ static void compute_batch_matmul(
         const float *rhs_mat = rhs + rhs_off;
         float *out_mat = out + b * out_mat_size;
 
-        for (size_t m = 0; m < M; m++) {
-            for (size_t n = 0; n < N; n++) {
-                float acc = 0.0f;
-                for (size_t k = 0; k < K; k++) {
-                    acc += lhs_mat[m * K + k] * rhs_mat[k * N + n];
-                }
-                out_mat[m * N + n] = acc;
-            }
-        }
+        // 09/12: ordem m-k-n vetorizada (cpu_common/gemm_cpu.h)
+        matmul_cpu(lhs_mat, rhs_mat, out_mat, M, K, N);
     }
 
     free(coord);

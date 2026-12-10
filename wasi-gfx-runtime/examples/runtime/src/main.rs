@@ -1,3 +1,5 @@
+mod par_conv; // 09/12: conv de CPU em vários núcleos (opção C)
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -255,6 +257,12 @@ async fn main() -> anyhow::Result<()> {
     wasi_webgpu_wasmtime::add_to_linker(&mut linker)?;
     frame_buffer_wasmtime::add_to_linker(&mut linker)?;
     surface_wasmtime::add_all_to_linker(&mut linker)?;
+
+    // 09/12: com WASMORCH_PAR_CONV=1 o grupo vem sem os kernels de conv de CPU
+    // e o runtime os implementa em N trabalhadores (par_conv.rs).
+    if par_conv::enabled() {
+        par_conv::add_to_linker(&mut linker)?;
+    }
 
     // 3. Monta os argumentos reais passados na CLI (nome_app, porta, ip)
     let kernel_args = vec![

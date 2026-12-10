@@ -151,412 +151,11 @@ fn read_json_file<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, Strin
 }
 
 const LOCAL_KERNELS: &[u8] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26];
-thread_local! {
-    static GPU_W_LOADED: RefCell<std::collections::HashSet<String>> = RefCell::new(std::collections::HashSet::new());
-}
-thread_local! {
-    // Controla quais weight_id (= weight_path) já foram enviados
-    // ao kernel GPU via gemm_load_weights neste processo. Evita
-    // reenviar o Vec<f32> inteiro pela fronteira WIT em chamadas
-    // repetidas da mesma camada.
-    static GEMM_GPU_LOADED: RefCell<std::collections::HashSet<String>> = RefCell::new(std::collections::HashSet::new());
-}
 
-type WitData = bindings::planner::reluworld::plan::Data;
 
-const LANE_KERNELS: &[u8] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26];
+type WitData = bindings::planner::convworld::plan::Data;
 
-// ===== 10/11 (4c): via residente na GPU =====================================
-// Um device por GRUPO (antes: um por kernel). Os kernels GPU recebem o device
-// (borrow) e o tensor de entrada como handle de buffer da GPU, e devolvem a
-// saída como handle. O dado só desce para a CPU quando o próximo passo é de
-// CPU, vai para a rede ou é a saída final. Arquivo `gpu_resident_off` no
-// diretório do sys: baixa depois de TODO passo (comportamento antigo, para
-// medir antes × depois sem recompilar).
-use bindings::wasi::webgpu::webgpu;
-use bindings::wasi_gfx_runtime::wasi_webgpu::sync_io;
-
-#[derive(Clone)]
-struct GpuT {
-    buf: Rc<webgpu::GpuBuffer>,
-    len: usize,
-}
-
-thread_local! {
-    static GROUP_DEV: RefCell<Option<Rc<webgpu::GpuDevice>>> = RefCell::new(None);
-    // (request, passo produtor) -> (tensor, consumidores que ainda faltam)
-    // (request, produtor, consumidor) -> tensores (FIFO)
-    static GPU_REG: RefCell<HashMap<(u32, u32, u32), VecDeque<GpuT>>> = RefCell::new(HashMap::new());
-    // (request, passo do Add) -> 1º ramo
-    static GPU_ADD_JOIN: RefCell<HashMap<(u32, u32), GpuT>> = RefCell::new(HashMap::new());
-}
-
-fn group_device() -> Rc<webgpu::GpuDevice> {
-    GROUP_DEV.with(|d| {
-        if d.borrow().is_none() {
-            let gpu = webgpu::get_gpu();
-            let opts = webgpu::GpuRequestAdapterOptions {
-                feature_level: None,
-                power_preference: Some(webgpu::GpuPowerPreference::HighPerformance),
-                force_fallback_adapter: None,
-                xr_compatible: None,
-            };
-            let adapter = wit_bindgen::block_on(gpu.request_adapter(Some(opts))).expect("sem adapter de GPU");
-            let info = adapter.info();
-            GPU_KEY.with(|k| *k.borrow_mut() = format!("{}:{}", info.vendor(), info.device()));
-            eprintln!("[GPU4C] device do grupo: vendor='{}' device='{}'", info.vendor(), info.device());
-            // limites altos para as FC grandes (VGG), como o gemm_gpu já fazia
-            let limits = adapter.limits();
-            let rl = webgpu::RecordOptionGpuSize64::new();
-            rl.add("maxStorageBufferBindingSize", Some(limits.max_storage_buffer_binding_size()));
-            rl.add("maxBufferSize", Some(limits.max_buffer_size()));
-            // 07/12: marcas de tempo da GPU para a medição detalhada, se o adaptador tiver
-            let ts_ok = adapter.features().has("timestamp-query");
-            GPU_TS_OK.with(|c| c.set(ts_ok));
-            eprintln!("[GPU4C] timestamp-query: {}", ts_ok);
-            let desc = webgpu::GpuDeviceDescriptor {
-                required_features: if ts_ok { Some(vec![webgpu::GpuFeatureName::TimestampQuery]) } else { None },
-                required_limits: Some(rl),
-                default_queue: None,
-                label: Some("grupo".to_string()),
-            };
-            let dev = wit_bindgen::block_on(adapter.request_device(Some(desc))).expect("request_device falhou");
-            *d.borrow_mut() = Some(Rc::new(dev));
-        }
-        Rc::clone(d.borrow().as_ref().unwrap())
-    })
-}
-
-fn gpu_resident_off() -> bool {
-    std::path::Path::new("gpu_resident_off").exists()
-}
-
-// 09/12: buffers de entrada reaproveitados por tamanho (a imagem de cada
-// requisição é nova e é escrita na fila; só o espaço na GPU é reaproveitado).
-// Reusa só se ninguém mais segura o buffer (Rc com 1 dono).
-thread_local! {
-    static GPU_UPBUF: RefCell<HashMap<usize, Rc<webgpu::GpuBuffer>>> = RefCell::new(HashMap::new());
-}
-
-fn gpu_upload(dev: &webgpu::GpuDevice, data: &[f32]) -> GpuT {
-    let n = data.len().max(1);
-    let reuse = GPU_UPBUF.with(|m| m.borrow().get(&n).filter(|b| Rc::strong_count(b) == 1).cloned());
-    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8, data.len() * 4) };
-    if let Some(b) = reuse {
-        if !data.is_empty() {
-            dev.queue().write_buffer_with_copy(&b, 0, bytes, None, None).unwrap();
-        }
-        return GpuT { buf: b, len: data.len() };
-    }
-    let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {
-        label: None,
-        size: (n * 4) as u64,
-        usage: webgpu::GpuBufferUsage::STORAGE | webgpu::GpuBufferUsage::COPY_SRC | webgpu::GpuBufferUsage::COPY_DST,
-        mapped_at_creation: Some(true),
-    });
-    if !data.is_empty() {
-        b.get_mapped_range_set_with_copy(bytes, None, None).unwrap();
-    }
-    b.unmap().unwrap();
-    let b = Rc::new(b);
-    if n >= 4096 {
-        GPU_UPBUF.with(|m| { m.borrow_mut().insert(n, Rc::clone(&b)); });
-    }
-    GpuT { buf: b, len: data.len() }
-}
-
-fn gpu_download(dev: &webgpu::GpuDevice, t: &GpuT) -> Vec<f32> {
-    // 10/11 (4c, parte 2): um staging só, reaproveitado (antes: um novo por
-    // download). O map_and_read_sync já desmapeia antes de voltar.
-    let nbytes = (t.len.max(1) * 4) as u64;
-    let bytes = GPU_STG.with(|s| {
-        let mut s = s.borrow_mut();
-        if s.as_ref().map(|(sz, _)| *sz < nbytes).unwrap_or(true) {
-            let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {
-                label: Some("staging".to_string()),
-                size: nbytes,
-                usage: webgpu::GpuBufferUsage::MAP_READ | webgpu::GpuBufferUsage::COPY_DST,
-                mapped_at_creation: None,
-            });
-            *s = Some((nbytes, b));
-        }
-        let stg = &s.as_ref().unwrap().1;
-        let enc = dev.create_command_encoder(None);
-        enc.copy_buffer_to_buffer(&t.buf, Some(0), stg, Some(0), Some(nbytes));
-        dev.queue().submit(&[&enc.finish(None)]);
-        sync_io::map_and_read_sync(stg, webgpu::GpuMapMode::READ, Some(0), Some(nbytes))
-            .expect("map_and_read_sync falhou")
-    });
-    let mut v = vec![0.0f32; t.len];
-    let k = (t.len * 4).min(bytes.len());
-    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), v.as_mut_ptr() as *mut u8, k) };
-    v
-}
-
-fn gpu_reg_take(request: u32, producer: u32, consumer: u32) -> Option<GpuT> {
-    GPU_REG.with(|r| {
-        let mut r = r.borrow_mut();
-        let key = (request, producer, consumer);
-        let q = r.get_mut(&key)?;
-        let out = q.pop_front();
-        if q.is_empty() {
-            r.remove(&key);
-        }
-        out
-    })
-}
-
-/// O passo `step` deste modelo vai pela via residente aqui?
-fn lane_eligible(graph: &ModelGraph, routing: &RoutingTable, model_id: u32, step: u32) -> bool {
-    let Some(node) = graph.steps.iter().find(|s| s.step == step) else { return false };
-    if !LANE_KERNELS.contains(&node.kernel_type) || !LOCAL_KERNELS.contains(&node.kernel_type) {
-        return false;
-    }
-    if node.kernel_type == 14 && node.params.input_order.iter().any(|e| e.is_const) {
-        return false; // Concat com constante: CPU (que também não suporta)
-    }
-    step_route_dest(routing, model_id, step).is_none()
-}
-
-// ===== 10/11 (4c, parte 2) =====
-use bindings::planner::opsgpuworld::plan as opsgpu;
-
-thread_local! {
-    // (request, passo do join) -> passo de origem -> ramos (FIFO: o mesmo
-    // produtor pode mandar 2 fatias para o mesmo consumidor, ex. Split->Concat)
-    static GPU_JOIN: RefCell<HashMap<(u32, u32), HashMap<u32, VecDeque<GpuT>>>> = RefCell::new(HashMap::new());
-    // constantes (const_path) já na GPU
-    static GPU_CONST: RefCell<HashMap<String, GpuT>> = RefCell::new(HashMap::new());
-    // buffer de leitura reaproveitado entre downloads (cresce até o maior tensor)
-    static GPU_STG: RefCell<Option<(u64, webgpu::GpuBuffer)>> = RefCell::new(None);
-}
-
-fn gpu_reg_put(request: u32, producer: u32, consumer: u32, t: GpuT) {
-    GPU_REG.with(|r| r.borrow_mut().entry((request, producer, consumer)).or_insert_with(VecDeque::new).push_back(t));
-}
-
-fn gpu_alloc(dev: &webgpu::GpuDevice, n: usize) -> GpuT {
-    let b = dev.create_buffer(&webgpu::GpuBufferDescriptor {
-        label: None,
-        size: (n.max(1) * 4) as u64,
-        usage: webgpu::GpuBufferUsage::STORAGE | webgpu::GpuBufferUsage::COPY_SRC | webgpu::GpuBufferUsage::COPY_DST,
-        mapped_at_creation: None,
-    });
-    GpuT { buf: Rc::new(b), len: n }
-}
-
-fn gpu_const(dev: &webgpu::GpuDevice, path: &str) -> GpuT {
-    if let Some(t) = GPU_CONST.with(|c| c.borrow().get(path).cloned()) {
-        return t;
-    }
-    let v = load_weights_file_cached(path);
-    let t = gpu_upload(dev, v.as_slice());
-    GPU_CONST.with(|c| c.borrow_mut().insert(path.to_string(), t.clone()));
-    t
-}
-
-/// out[i] = a[i] op b[i % len_b] (0 add, 1 sub, 2 mul, 3 div), len = len_a
-fn gpu_binop(dev: &webgpu::GpuDevice, op: u32, a: &GpuT, b: &GpuT) -> GpuT {
-    let r = opsgpu::binop_r(dev, op, a.len as u32, b.len as u32, &a.buf, &b.buf);
-    GpuT { buf: Rc::new(r), len: a.len }
-}
-
-fn gpu_join_put(request: u32, step: u32, origin: u32, t: GpuT) {
-    GPU_JOIN.with(|j| j.borrow_mut().entry((request, step)).or_insert_with(HashMap::new)
-        .entry(origin).or_insert_with(VecDeque::new).push_back(t));
-}
-
-fn gpu_join_has(request: u32, step: u32, origin: u32) -> bool {
-    GPU_JOIN.with(|j| j.borrow().get(&(request, step)).and_then(|m| m.get(&origin)).map(|q| !q.is_empty()).unwrap_or(false))
-}
-
-fn gpu_join_count(request: u32, step: u32) -> usize {
-    GPU_JOIN.with(|j| j.borrow().get(&(request, step)).map(|m| m.values().map(|q| q.len()).sum()).unwrap_or(0))
-}
-
-fn gpu_join_take(request: u32, step: u32, origin: u32) -> Option<GpuT> {
-    GPU_JOIN.with(|j| j.borrow_mut().get_mut(&(request, step)).and_then(|m| m.get_mut(&origin)).and_then(|q| q.pop_front()))
-}
-
-/// Junção por ordem de chegada (Mul tensor x tensor, igual ao braço de CPU).
-fn gpu_join_take_any(request: u32, step: u32) -> Option<GpuT> {
-    GPU_JOIN.with(|j| {
-        let mut j = j.borrow_mut();
-        let m = j.get_mut(&(request, step))?;
-        let t = m.values_mut().find(|q| !q.is_empty()).and_then(|q| q.pop_front());
-        if m.values().all(|q| q.is_empty()) {
-            j.remove(&(request, step));
-        }
-        t
-    })
-}
-
-fn gpu_join_clear(request: u32, step: u32) {
-    GPU_JOIN.with(|j| j.borrow_mut().remove(&(request, step)));
-}
-
-/// Junção por lhs_step/rhs_step (MatMul, Sub, Div): devolve (a, b) quando os
-/// dois ramos chegaram.
-fn gpu_join_pair(request: u32, step: u32, origin: u32, inp: &GpuT, lhs: u32, rhs: u32) -> Option<(GpuT, GpuT)> {
-    gpu_join_put(request, step, origin, inp.clone());
-    if gpu_join_has(request, step, lhs) && gpu_join_has(request, step, rhs) {
-        let a = gpu_join_take(request, step, lhs).unwrap();
-        let b = gpu_join_take(request, step, rhs).unwrap();
-        gpu_join_clear(request, step);
-        Some((a, b))
-    } else {
-        None
-    }
-}
-
-fn shape_u32(v: &[i64]) -> Vec<u32> {
-    v.iter().map(|&d| if d > 0 { d as u32 } else { 1 }).collect()
-}
-
-// ===== 08/12: perfil da placa =====
-// O sys mede cada placa uma vez (sys_test/calib_gpu.py, wgpu do Python = mesmo
-// wgpu/Vulkan do runtime) e grava em perfis_gpu.json, com a chave
-// "<id do fabricante>:<id do modelo>" (os mesmos números que o WebGPU entrega
-// aqui). O grupo só lê e entrega o perfil a todos os kernels GPU ao subir.
-thread_local! {
-    static GPU_KEY: RefCell<String> = RefCell::new(String::new());
-}
-
-/// [versão, workgroups ao mesmo tempo, workgroup ponto a ponto, workgroup redução]
-fn gpu_perfil() -> Vec<u32> {
-    let _ = group_device(); // garante a placa escolhida (e a chave)
-    let key = GPU_KEY.with(|k| k.borrow().clone());
-    let txt = std::fs::read_to_string("perfis_gpu.json").unwrap_or_default();
-    let v: serde_json::Value = serde_json::from_str(&txt).unwrap_or(serde_json::Value::Null);
-    match v.get(&key) {
-        Some(p) => {
-            let g = |n: &str| p.get(n).and_then(|x| x.as_u64()).unwrap_or(0) as u32;
-            let perfil = vec![1, g("wg_concorrentes"), g("wg_1d"), g("wg_reducao")];
-            eprintln!("[PERFIL] placa {} ({}): wg_concorrentes={} wg_1d={} wg_reducao={}",
-                key, p.get("nome").and_then(|x| x.as_str()).unwrap_or("?"), perfil[1], perfil[2], perfil[3]);
-            perfil
-        }
-        None => {
-            eprintln!("[PERFIL] placa {} sem perfil em perfis_gpu.json: kernels usam os padrões portáveis", key);
-            vec![1, 0, 0, 0]
-        }
-    }
-}
-
-fn gpu_boot_perfil() {
-    let perfil = gpu_perfil();
-    bindings::planner::convworld::plan::set_device_profile(&perfil);
-    bindings::planner::bnworld::plan::set_device_profile(&perfil);
-    bindings::planner::maxpoolworld::plan::set_device_profile(&perfil);
-    bindings::planner::gapworld::plan::set_device_profile(&perfil);
-    bindings::planner::gemmworld::plan::set_device_profile(&perfil);
-    bindings::planner::convbnworld::plan::set_device_profile(&perfil);
-    bindings::planner::convbnreluworld::plan::set_device_profile(&perfil);
-    bindings::planner::convbnsiluworld::plan::set_device_profile(&perfil);
-    bindings::planner::opsgpuworld::plan::set_device_profile(&perfil);
-
-}
-
-/// Tipo do passo vai pela via residente aqui, ignorando a rota (passo recebido pela rede).
-fn lane_kind_ok(graph: &ModelGraph, step: u32) -> bool {
-    let Some(node) = graph.steps.iter().find(|s| s.step == step) else { return false };
-    if !LANE_KERNELS.contains(&node.kernel_type) || !LOCAL_KERNELS.contains(&node.kernel_type) {
-        return false;
-    }
-    !(node.kernel_type == 14 && node.params.input_order.iter().any(|e| e.is_const))
-}
-
-const GPU_TS_CAP: u32 = 4096;
-
-thread_local! {
-    static GPU_TS_OK: std::cell::Cell<bool> = std::cell::Cell::new(false);
-    static GPU_TS_N: std::cell::Cell<u32> = std::cell::Cell::new(0);
-    // (conjunto de marcas, buffer de resolução, buffer de leitura)
-    static GPU_TS: RefCell<Option<(webgpu::GpuQuerySet, webgpu::GpuBuffer, webgpu::GpuBuffer)>> = RefCell::new(None);
-}
-
-/// Grava o relógio da GPU na fila (passada vazia). Devolve índice+1 (0 = sem marca).
-fn gpu_ts_mark(dev: &webgpu::GpuDevice) -> u32 {
-    if !prof_on() || !GPU_TS_OK.with(|c| c.get()) {
-        return 0;
-    }
-    let i = GPU_TS_N.with(|c| c.get());
-    if i >= GPU_TS_CAP {
-        return 0;
-    }
-    let ok = GPU_TS.with(|t| {
-        let mut t = t.borrow_mut();
-        if t.is_none() {
-            let qs = match dev.create_query_set(&webgpu::GpuQuerySetDescriptor {
-                type_: webgpu::GpuQueryType::Timestamp,
-                count: GPU_TS_CAP,
-                label: Some("prof".to_string()),
-            }) {
-                Ok(q) => q,
-                Err(_) => {
-                    GPU_TS_OK.with(|c| c.set(false));
-                    return false;
-                }
-            };
-            let res = dev.create_buffer(&webgpu::GpuBufferDescriptor {
-                label: Some("prof-resolve".to_string()),
-                size: (GPU_TS_CAP as u64) * 8,
-                usage: webgpu::GpuBufferUsage::QUERY_RESOLVE | webgpu::GpuBufferUsage::COPY_SRC,
-                mapped_at_creation: None,
-            });
-            let stg = dev.create_buffer(&webgpu::GpuBufferDescriptor {
-                label: Some("prof-read".to_string()),
-                size: (GPU_TS_CAP as u64) * 8,
-                usage: webgpu::GpuBufferUsage::MAP_READ | webgpu::GpuBufferUsage::COPY_DST,
-                mapped_at_creation: None,
-            });
-            *t = Some((qs, res, stg));
-            PROF_TS_HOOK.with(|h| h.set(Some(gpu_ts_read)));
-        }
-        let (qs, _, _) = t.as_ref().unwrap();
-        let enc = dev.create_command_encoder(None);
-        {
-            let pass = enc.begin_compute_pass(Some(&webgpu::GpuComputePassDescriptor {
-                timestamp_writes: Some(webgpu::GpuComputePassTimestampWrites {
-                    query_set: qs,
-                    beginning_of_pass_write_index: Some(i),
-                    end_of_pass_write_index: None,
-                }),
-                label: None,
-            }));
-            pass.end();
-        }
-        dev.queue().submit(&[&enc.finish(None)]);
-        true
-    });
-    if !ok {
-        return 0;
-    }
-    GPU_TS_N.with(|c| c.set(i + 1));
-    i + 1
-}
-
-/// Lê as marcas desta conexão (resolve + cópia + map) e zera o contador.
-fn gpu_ts_read() -> Vec<u64> {
-    let n = GPU_TS_N.with(|c| c.replace(0));
-    if n == 0 {
-        return Vec::new();
-    }
-    let dev = group_device();
-    GPU_TS.with(|t| {
-        let t = t.borrow();
-        let Some((qs, res, stg)) = t.as_ref() else { return Vec::new() };
-        let bytes = (n as u64) * 8;
-        let enc = dev.create_command_encoder(None);
-        enc.resolve_query_set(qs, 0, n, res, 0);
-        enc.copy_buffer_to_buffer(res, Some(0), stg, Some(0), Some(bytes));
-        dev.queue().submit(&[&enc.finish(None)]);
-        match sync_io::map_and_read_sync(stg, webgpu::GpuMapMode::READ, Some(0), Some(bytes)) {
-            Ok(b) => b.chunks_exact(8).map(|c| u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])).collect(),
-            Err(_) => Vec::new(),
-        }
-    })
-}
+const LANE_KERNELS: &[u8] = &[];
 
 
 // ===== 07/12: perfil por etapa =====
@@ -1327,450 +926,61 @@ fn handle_client(
             };
             let dispatch_kt: u8 = if step_dest.is_some() { 0 } else { current_node.kernel_type };
 
-            // ===== 10/11 (4c): via residente na GPU =====
-            let gpu_in = gpu_reg_take(request_id, origin_step, current_step);
-            if step_dest.is_none() && (lane_eligible(graph, routing, input_img.model_id, current_step) || (pinned.contains(&current_step) && lane_kind_ok(graph, current_step))) {
-                let dev = group_device();
-                let inp: GpuT = match gpu_in {
-                    Some(t) => t,
-                    None => {
-                        let prof_tu = Instant::now();
-                        let t = gpu_upload(&dev, &current_input);
-                        prof_add_up(prof_tu.elapsed().as_micros() as u64);
-                        t
-                    }
-                };
-                let in_len = inp.len; // [T]
-                let prof_ts_b = gpu_ts_mark(&dev); // 07/12
-                let out: Option<GpuT> = match current_node.kernel_type {
-                1 => {
-                    let wkey = p.weight_path.clone();
-                    let wtag = format!("1:{}", wkey);
-                    if !GPU_W_LOADED.with(|l| l.borrow().contains(&wtag)) {
-                        let weights = load_weights_file_cached(&p.weight_path);
-                        let bias = load_weights_file_cached(&p.bias_path);
-                        bindings::planner::convworld::plan::conv_load_weights(&dev, &wkey, weights.as_slice(), bias.as_slice());
-                        GPU_W_LOADED.with(|l| l.borrow_mut().insert(wtag));
-                    }
-                    let g = if p.groups == 0 { 1 } else { p.groups };
-                    let oh = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
-                    let ow = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
-                    let b = bindings::planner::convworld::plan::conv_r(&dev, &wkey, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, g, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: (p.cout * oh * ow) as usize })
-                }
-                2 => {
-                    let wkey = p.scale_path.clone();
-                    let wtag = format!("2:{}", wkey);
-                    if !GPU_W_LOADED.with(|l| l.borrow().contains(&wtag)) {
-                        let sc = load_weights_file_cached(&p.scale_path);
-                        let be = load_weights_file_cached(&p.beta_path);
-                        let me = load_weights_file_cached(&p.mean_path);
-                        let va = load_weights_file_cached(&p.var_path);
-                        bindings::planner::bnworld::plan::bn_load_weights(&dev, &wkey, sc.as_slice(), be.as_slice(), me.as_slice(), va.as_slice());
-                        GPU_W_LOADED.with(|l| l.borrow_mut().insert(wtag));
-                    }
-                    let b = bindings::planner::bnworld::plan::bn_r(&dev, &wkey, p.channels, p.h_in, p.w_in, p.epsilon, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: inp.len })
-                }
-                3 => {
-                    let b = opsgpu::unary_r(&dev, 2, inp.len as u32, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: inp.len })
-                }
-                4 => {
-                    let oh = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
-                    let ow = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
-                    let b = bindings::planner::maxpoolworld::plan::maxpool_r(&dev, p.channels, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: (p.channels * oh * ow) as usize })
-                }
-                5 => {
-                    if !p.const_path.is_empty() {
-                        // Add com constante (decode do YOLO): agora também na GPU
-                        let c = gpu_const(&dev, &p.const_path);
-                        Some(gpu_binop(&dev, 0, &inp, &c))
-                    } else {
-                    // Junção do resíduo na GPU. O 1º ramo espera em GPU_ADD_JOIN
-                    // (ou já está no join de CPU, se chegou antes pela rede).
-                    let key = (request_id, current_step);
-                    let other = GPU_ADD_JOIN.with(|j| j.borrow_mut().remove(&key))
-                        .or_else(|| add_branches.remove(&current_step).map(|h| gpu_upload(&dev, &h)));
-                    match other {
-                        Some(o) => Some(gpu_binop(&dev, 0, &o, &inp)),
-                        None => {
-                            GPU_ADD_JOIN.with(|j| j.borrow_mut().insert(key, inp.clone()));
-                            None
-                        }
-                    }
-                    }
-                }
-                6 => {
-                    let ch = p.channels.max(1);
-                    let b = bindings::planner::gapworld::plan::gap_r(&dev, ch, (inp.len as u32) / ch, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: ch as usize })
-                }
-                7 => Some(inp.clone()),
-                8 => {
-                    let wkey = p.weight_path.clone();
-                    let wtag = format!("8:{}", wkey);
-                    if !GPU_W_LOADED.with(|l| l.borrow().contains(&wtag)) {
-                        let weights = load_weights_file_cached(&p.weight_path);
-                        let bias = load_weights_file_cached(&p.bias_path);
-                        bindings::planner::gemmworld::plan::gemm_load_weights(&dev, &wkey, weights.as_slice(), bias.as_slice());
-                        GPU_W_LOADED.with(|l| l.borrow_mut().insert(wtag));
-                    }
-                    let b = bindings::planner::gemmworld::plan::gemm_r(&dev, &wkey, p.in_features, p.out_features, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: p.out_features as usize })
-                }
-                9 => Some(inp.clone()),
-                10 => {
-                    let b = opsgpu::unary_r(&dev, 0, inp.len as u32, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: inp.len })
-                }
-                11 => {
-                    if !p.const_path.is_empty() {
-                        let c = gpu_const(&dev, &p.const_path);
-                        Some(gpu_binop(&dev, 2, &inp, &c))
-                    } else {
-                        match gpu_join_take_any(request_id, current_step) {
-                            Some(first) => Some(gpu_binop(&dev, 2, &first, &inp)),
-                            None => {
-                                gpu_join_put(request_id, current_step, origin_step, inp.clone());
-                                None
-                            }
-                        }
-                    }
-                }
-                12 => {
-                    let b = opsgpu::unary_r(&dev, 1, inp.len as u32, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: inp.len })
-                }
-                13 => {
-                    if current_node.output_routes.is_empty() {
-                        panic!("Step {} (Split) sem output_routes — grafo desatualizado?", current_step);
-                    }
-                    let shape = shape_u32(&p.input_shape);
-                    let sizes: Vec<u32> = match &p.split {
-                        Some(s) => s.clone(),
-                        None => {
-                            let n = p.num_outputs.max(1);
-                            let total = *shape.get(p.axis as usize).unwrap_or(&0);
-                            assert_eq!(total % n, 0, "Split step {}: shape[axis]={} não divide igualmente em num_outputs={}", current_step, total, n);
-                            vec![total / n; n as usize]
-                        }
-                    };
-                    let ax = p.axis as usize;
-                    let outer: u32 = shape[..ax].iter().product();
-                    let inner: u32 = shape[ax + 1..].iter().product();
-                    let total_axis: u32 = sizes.iter().sum();
-                    let mut outs: Vec<GpuT> = Vec::new();
-                    let mut off = 0u32;
-                    for &sz in sizes.iter() {
-                        let chunk = sz * inner;
-                        let o = gpu_alloc(&dev, (outer * chunk) as usize);
-                        opsgpu::copy_strided(&dev, outer, chunk, total_axis * inner, off * inner, chunk, 0, &inp.buf, &o.buf);
-                        outs.push(o);
-                        off += sz;
-                    }
-                    let prof_ts_a = gpu_ts_mark(&dev);
-                    prof_step_push(request_id, current_step, 13, 4, prof_t_start, t_step.elapsed().as_micros() as u64, inp.len, outs.iter().map(|o| o.len).sum::<usize>(), [0u64; 6]);
-                    prof_ts_attach(prof_ts_b, prof_ts_a);
-                    {
-                        let log_linha = serde_json::json!({
-                            "request": request_id,
-                            "kernel_id": 13u8,
-                            "step": current_step,
-                            "layer_name": current_node.name,
-                            "dispatch": "gpu-resident-split",
-                            "output_routes": current_node.output_routes.iter().map(|r| (r.to_step, r.output_index)).collect::<Vec<_>>(),
-                            "input_len": inp.len,
-                            "timing_us": { "net_in": net_in_us, "deserialize": deserialize_us, "kernel_call": t_step.elapsed().as_micros() as u64 }
-                        });
-                        log_push(log_linha.to_string());
-                    }
-                    let resident = !gpu_resident_off();
-                    for route in current_node.output_routes.iter() {
-                        let t = outs.get(route.output_index as usize).unwrap_or_else(|| {
-                            panic!("Split step {}: output_routes aponta output_index {} mas há {} fatias", current_step, route.output_index, outs.len())
-                        }).clone();
-                        if resident && lane_eligible(graph, routing, input_img.model_id, route.to_step) {
-                            gpu_reg_put(request_id, current_step, route.to_step, t);
-                            queue.push_back((route.to_step, Vec::new(), current_step));
-                        } else {
-                            queue.push_back((route.to_step, gpu_download(&dev, &t), current_step));
-                        }
-                    }
-                    continue;
-                }
-                14 => {
-                    if p.input_order.is_empty() {
-                        panic!("Step {} (Concat) sem input_order nos params — grafo desatualizado?", current_step);
-                    }
-                    if p.input_order.iter().any(|e| e.is_const) {
-                        panic!("Concat step {}: entrada constante no input_order ainda não é suportada", current_step);
-                    }
-                    gpu_join_put(request_id, current_step, origin_step, inp.clone());
-                    if gpu_join_count(request_id, current_step) < p.input_order.len() {
-                        None
-                    } else {
-                        let shapes: Vec<Vec<u32>> = p.input_order.iter().map(|e| shape_u32(&e.shape)).collect();
-                        let ax = p.axis as usize;
-                        let outer: u32 = shapes[0][..ax].iter().product();
-                        let inner: u32 = shapes[0][ax + 1..].iter().product();
-                        let total_axis: u32 = shapes.iter().map(|s| s[ax]).sum();
-                        // 09/12: até 4 entradas, o Concat inteiro numa chamada do opsgpu (um envio só).
-                        let srcs: Vec<GpuT> = p.input_order.iter().map(|e| {
-                            let src_step = e.step.unwrap_or_else(|| panic!("Concat step {}: entrada sem step de origem", current_step));
-                            gpu_join_take(request_id, current_step, src_step)
-                                .unwrap_or_else(|| panic!("Concat step {}: faltou o ramo do step {}", current_step, src_step))
-                        }).collect();
-                        let total_len = (outer * total_axis * inner) as usize;
-                        let out = if srcs.len() <= 4 {
-                            let lens: Vec<u32> = shapes.iter().map(|s| s[ax]).collect();
-                            let r: Vec<&webgpu::GpuBuffer> = (0..4).map(|i| &*srcs[if i < srcs.len() { i } else { 0 }].buf).collect();
-                            let b = opsgpu::concat_r(&dev, outer, inner, &lens, r[0], r[1], r[2], r[3]);
-                            GpuT { buf: Rc::new(b), len: total_len }
-                        } else {
-                            let out = gpu_alloc(&dev, total_len);
-                            let mut run = 0u32;
-                            for (src, sh) in srcs.iter().zip(shapes.iter()) {
-                                let chunk = sh[ax] * inner;
-                                opsgpu::copy_strided(&dev, outer, chunk, chunk, 0, total_axis * inner, run * inner, &src.buf, &out.buf);
-                                run += sh[ax];
-                            }
-                            out
-                        };
-                        gpu_join_clear(request_id, current_step);
-                        Some(out)
-                    }
-                }
-                15 => Some(inp.clone()),
-                16 => {
-                    let shape = shape_u32(&p.input_shape);
-                    let b = opsgpu::transpose_r(&dev, &shape, &p.perm, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: inp.len })
-                }
-                17 => {
-                    let pair: Option<(GpuT, GpuT)> = if !p.lhs_const_path.is_empty() {
-                        Some((gpu_const(&dev, &p.lhs_const_path), inp.clone()))
-                    } else if !p.rhs_const_path.is_empty() {
-                        Some((inp.clone(), gpu_const(&dev, &p.rhs_const_path)))
-                    } else {
-                        let l = p.lhs_step.unwrap_or_else(|| panic!("Step {}: MatMul sem params.lhs_step — grafo desatualizado?", current_step));
-                        let r = p.rhs_step.unwrap_or_else(|| panic!("Step {}: MatMul sem params.rhs_step — grafo desatualizado?", current_step));
-                        if l == r {
-                            panic!("Step {}: MatMul com lhs_step == rhs_step ({}) não é suportado", current_step, l);
-                        }
-                        gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)
-                    };
-                    match pair {
-                        Some((a, b)) => {
-                            let (buf, n) = opsgpu::matmul_r(&dev, &shape_u32(&p.lhs_shape), &shape_u32(&p.rhs_shape), &a.buf, &b.buf);
-                            Some(GpuT { buf: Rc::new(buf), len: n as usize })
-                        }
-                        None => None,
-                    }
-                }
-                18 => {
-                    let (b, n) = opsgpu::resize_r(&dev, p.channels, p.h_in, p.w_in, p.scale_h, p.scale_w, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: n as usize })
-                }
-                19 => {
-                    let shape = shape_u32(&p.input_shape);
-                    let starts: Vec<i32> = p.starts.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();
-                    let ends: Vec<i32> = p.ends.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();
-                    let steps: Vec<i32> = p.steps.iter().map(|&v| v.clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();
-                    let (b, n) = opsgpu::slice_r(&dev, &shape, &starts, &ends, &p.axes, &steps, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: n as usize })
-                }
-                20 => {
-                    if !p.const_path.is_empty() {
-                        let c = gpu_const(&dev, &p.const_path);
-                        Some(if p.const_is_first { gpu_binop(&dev, 1, &c, &inp) } else { gpu_binop(&dev, 1, &inp, &c) })
-                    } else {
-                        match (p.lhs_step, p.rhs_step) {
-                            (Some(l), Some(r)) if l == r => Some(gpu_binop(&dev, 1, &inp, &inp)),
-                            (Some(l), Some(r)) => gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)
-                                .map(|(a, b)| gpu_binop(&dev, 1, &a, &b)),
-                            _ => match gpu_join_take_any(request_id, current_step) {
-                                Some(first) => Some(gpu_binop(&dev, 1, &first, &inp)),
-                                None => {
-                                    gpu_join_put(request_id, current_step, origin_step, inp.clone());
-                                    None
-                                }
-                            },
-                        }
-                    }
-                }
-                21 => {
-                    if !p.const_path.is_empty() {
-                        let c = gpu_const(&dev, &p.const_path);
-                        Some(if p.const_is_first { gpu_binop(&dev, 3, &c, &inp) } else { gpu_binop(&dev, 3, &inp, &c) })
-                    } else {
-                        match (p.lhs_step, p.rhs_step) {
-                            (Some(l), Some(r)) if l == r => Some(gpu_binop(&dev, 3, &inp, &inp)),
-                            (Some(l), Some(r)) => gpu_join_pair(request_id, current_step, origin_step, &inp, l, r)
-                                .map(|(a, b)| gpu_binop(&dev, 3, &a, &b)),
-                            _ => match gpu_join_take_any(request_id, current_step) {
-                                Some(first) => Some(gpu_binop(&dev, 3, &first, &inp)),
-                                None => {
-                                    gpu_join_put(request_id, current_step, origin_step, inp.clone());
-                                    None
-                                }
-                            },
-                        }
-                    }
-                }
-                22 => {
-                    let shape = shape_u32(&p.input_shape);
-                    let b = opsgpu::softmax_r(&dev, &shape, p.axis, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: inp.len })
-                }
-                23 => {
-                    let wkey = p.weight_path.clone();
-                    let wtag = format!("23:{}", wkey);
-                    if !GPU_W_LOADED.with(|l| l.borrow().contains(&wtag)) {
-                        let weights = load_weights_file_cached(&p.weight_path);
-                        let bias = load_weights_file_cached(&p.bias_path);
-                        let sc = load_weights_file_cached(&p.scale_path);
-                        let be = load_weights_file_cached(&p.beta_path);
-                        let me = load_weights_file_cached(&p.mean_path);
-                        let va = load_weights_file_cached(&p.var_path);
-                        bindings::planner::convbnworld::plan::convbn_load_weights(&dev, &wkey, p.epsilon, weights.as_slice(), bias.as_slice(), sc.as_slice(), be.as_slice(), me.as_slice(), va.as_slice());
-                        GPU_W_LOADED.with(|l| l.borrow_mut().insert(wtag));
-                    }
-                    let g = if p.groups == 0 { 1 } else { p.groups };
-                    let oh = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
-                    let ow = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
-                    let b = bindings::planner::convbnworld::plan::convbn_r(&dev, &wkey, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, g, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: (p.cout * oh * ow) as usize })
-                }
-                24 => {
-                    let wkey = p.weight_path.clone();
-                    let wtag = format!("24:{}", wkey);
-                    if !GPU_W_LOADED.with(|l| l.borrow().contains(&wtag)) {
-                        let weights = load_weights_file_cached(&p.weight_path);
-                        let bias = load_weights_file_cached(&p.bias_path);
-                        let sc = load_weights_file_cached(&p.scale_path);
-                        let be = load_weights_file_cached(&p.beta_path);
-                        let me = load_weights_file_cached(&p.mean_path);
-                        let va = load_weights_file_cached(&p.var_path);
-                        bindings::planner::convbnreluworld::plan::convbnrelu_load_weights(&dev, &wkey, p.epsilon, weights.as_slice(), bias.as_slice(), sc.as_slice(), be.as_slice(), me.as_slice(), va.as_slice());
-                        GPU_W_LOADED.with(|l| l.borrow_mut().insert(wtag));
-                    }
-                    let g = if p.groups == 0 { 1 } else { p.groups };
-                    let oh = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
-                    let ow = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
-                    let b = bindings::planner::convbnreluworld::plan::convbnrelu_r(&dev, &wkey, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, g, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: (p.cout * oh * ow) as usize })
-                }
-                25 => {
-                    let wkey = p.weight_path.clone();
-                    let wtag = format!("25:{}", wkey);
-                    if !GPU_W_LOADED.with(|l| l.borrow().contains(&wtag)) {
-                        let weights = load_weights_file_cached(&p.weight_path);
-                        let bias = load_weights_file_cached(&p.bias_path);
-                        let sc = load_weights_file_cached(&p.scale_path);
-                        let be = load_weights_file_cached(&p.beta_path);
-                        let me = load_weights_file_cached(&p.mean_path);
-                        let va = load_weights_file_cached(&p.var_path);
-                        bindings::planner::convbnsiluworld::plan::convbnsilu_load_weights(&dev, &wkey, p.epsilon, weights.as_slice(), bias.as_slice(), sc.as_slice(), be.as_slice(), me.as_slice(), va.as_slice());
-                        GPU_W_LOADED.with(|l| l.borrow_mut().insert(wtag));
-                    }
-                    let g = if p.groups == 0 { 1 } else { p.groups };
-                    let oh = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
-                    let ow = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
-                    let b = bindings::planner::convbnsiluworld::plan::convbnsilu_r(&dev, &wkey, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, g, &inp.buf);
-                    Some(GpuT { buf: Rc::new(b), len: (p.cout * oh * ow) as usize })
-                }
-                26 => {
-                    // 08/12: Add + Relu na GPU (opsgpu binop op 4). Mesma junção do Add (5).
-                    let key = (request_id, current_step);
-                    let other = GPU_ADD_JOIN.with(|j| j.borrow_mut().remove(&key))
-                        .or_else(|| add_branches.remove(&current_step).map(|h| gpu_upload(&dev, &h)));
-                    match other {
-                        Some(o) => Some(gpu_binop(&dev, 4, &o, &inp)),
-                        None => {
-                            GPU_ADD_JOIN.with(|j| j.borrow_mut().insert(key, inp.clone()));
-                            None
-                        }
-                    }
-                }
-                    _ => unreachable!(),
-                };
-                let prof_ts_a = gpu_ts_mark(&dev); // 07/12
-                let lane_us = t_step.elapsed().as_micros() as u64; // [T]
-                prof_step_push(request_id, current_step, current_node.kernel_type, 2, prof_t_start, lane_us, in_len, out.as_ref().map(|o| o.len).unwrap_or(0), [0u64; 6]);
-                prof_ts_attach(prof_ts_b, prof_ts_a);
-                {
-                    let log_linha = serde_json::json!({
-                        "request": request_id,
-                        "kernel_id": current_node.kernel_type,
-                        "kernel_type": current_node.kernel_type,
-                        "step": current_step,
-                        "layer_name": current_node.name,
-                        "next_steps": current_node.next_steps,
-                        "call_idx": call_idx,
-                        "ts_unix_ms": ts_unix_ms,
-                        "dispatch": "gpu-resident",
-                        "input_len": in_len,
-                        "output_len": out.as_ref().map(|o| o.len).unwrap_or(0),
-                        "timing_us": { "net_in": net_in_us, "deserialize": deserialize_us, "kernel_call": lane_us }
-                    });
-                    log_push(log_linha.to_string());
-                }
-                let Some(out) = out else { continue; }; // junção esperando os outros ramos
-                if current_node.next_steps.is_empty() {
-                    let prof_td = Instant::now();
-                    final_output = gpu_download(&dev, &out);
-                    prof_last_down(prof_td.elapsed().as_micros() as u64);
-                    final_from_step = current_step;
-                    reached_final = true;
-                    break;
-                }
-                let resident = !gpu_resident_off();
-                let mut on_gpu: Vec<u32> = Vec::new();
-                let mut on_host: Vec<u32> = Vec::new();
-                for &nxt in current_node.next_steps.iter() {
-                    if resident && lane_eligible(graph, routing, input_img.model_id, nxt) {
-                        on_gpu.push(nxt);
-                    } else {
-                        on_host.push(nxt);
-                    }
-                }
-                if !on_gpu.is_empty() {
-                    for nxt in on_gpu {
-                        gpu_reg_put(request_id, current_step, nxt, out.clone());
-                        queue.push_back((nxt, Vec::new(), current_step));
-                    }
-                }
-                if !on_host.is_empty() {
-                    let prof_td = Instant::now();
-                    let host = gpu_download(&dev, &out);
-                    prof_last_down(prof_td.elapsed().as_micros() as u64);
-                    for nxt in on_host {
-                        queue.push_back((nxt, host.clone(), current_step));
-                    }
-                }
-                continue;
-            }
-            // Passo que não vai pela via (CPU, rede, Add com constante...) mas
-            // cujo tensor está na GPU: baixa aqui.
-            if let Some(t) = gpu_in {
-                let prof_td = Instant::now();
-                current_input = gpu_download(&group_device(), &t);
-                prof_add_down(prof_td.elapsed().as_micros() as u64);
-            }
-
 
             match dispatch_kt {
                 1 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 1 na GPU vai pela via residente")
+                    // 10/12: pesos uma vez só por camada (weight-id = caminho do arquivo de pesos)
+                    thread_local! {
+                        static CARREGADOS_1: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_1.with(|c| !c.borrow().contains(&wid)) {
+                    let weights = load_weights_file_cached(&p.weight_path);
+                    let bias = load_weights_file_cached(&p.bias_path);
+                        bindings::planner::convworld::plan::load_weights(&wid, weights.as_slice(), bias.as_slice());
+                        CARREGADOS_1.with(|c| { c.borrow_mut().insert(wid.clone()); });
+                    }
+                    let conv_groups = if p.groups == 0 { 1 } else { p.groups };
+                    let data = bindings::planner::convworld::plan::Data {
+                        input: current_input,
+                        output: Vec::new(),
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::convworld::plan::conv_w(
+                        &wid, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, conv_groups, &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 2 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 2 na GPU vai pela via residente")
+                    let scale = load_weights_file_cached(&p.scale_path);
+                    let beta  = load_weights_file_cached(&p.beta_path);
+                    let mean  = load_weights_file_cached(&p.mean_path);
+                    let var   = load_weights_file_cached(&p.var_path);
+                    let data = bindings::planner::bnworld::plan::Data {
+                        input: current_input.clone(),
+                        output: vec![0.0f32; current_input.len()],
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::bnworld::plan::bn(
+                        p.channels, p.h_in, p.w_in, p.epsilon,
+                        scale.as_slice(), beta.as_slice(), mean.as_slice(), var.as_slice(), &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 3 => {
                     let data = bindings::planner::reluworld::plan::Data {
@@ -1789,9 +999,25 @@ fn handle_client(
                     computed_output = res.output;
                 },
                 4 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 4 na GPU vai pela via residente")
+                    let out_h = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
+                    let out_w = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
+                    let output_size = (p.channels * out_h * out_w) as usize;
+                    let data = bindings::planner::maxpoolworld::plan::Data {
+                        input: current_input.clone(),
+                        output: vec![0.0f32; output_size],
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::maxpoolworld::plan::maxpool(
+                        p.channels, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 5 => {
                     if !p.const_path.is_empty() {
@@ -1833,9 +1059,20 @@ fn handle_client(
                     }
                 },
                 6 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 6 na GPU vai pela via residente")
+                    let data = bindings::planner::gapworld::plan::Data {
+                        input: current_input.clone(),
+                        output: vec![],
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::gapworld::plan::gap(&current_input, &data);
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 7 => {
                     let data = bindings::planner::flattenworld::plan::Data {
@@ -1854,9 +1091,24 @@ fn handle_client(
                     computed_output = res.output;
                 },
                 8 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 8 na GPU vai pela via residente")
+                    let weights = load_weights_file_cached(&p.weight_path);
+                    let bias    = load_weights_file_cached(&p.bias_path);
+                    let data = bindings::planner::gemmworld::plan::Data {
+                        input: current_input,
+                        output: vec![0.0f32; p.out_features as usize],
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::gemmworld::plan::gemm(
+                        p.in_features, p.out_features, weights.as_slice(), bias.as_slice(), &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 9 => {
                     let data = bindings::planner::dropoutworld::plan::Data {
@@ -2368,19 +1620,109 @@ fn handle_client(
                     computed_output = res.output;
                 },
                 23 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 23 na GPU vai pela via residente")
+                    // 10/12: pesos uma vez só por camada (weight-id = caminho do arquivo de pesos)
+                    thread_local! {
+                        static CARREGADOS_23: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_23.with(|c| !c.borrow().contains(&wid)) {
+                    let weights = load_weights_file_cached(&p.weight_path);
+                    let bias = load_weights_file_cached(&p.bias_path);
+                    let scale = load_weights_file_cached(&p.scale_path);
+                    let beta  = load_weights_file_cached(&p.beta_path);
+                    let mean  = load_weights_file_cached(&p.mean_path);
+                    let var   = load_weights_file_cached(&p.var_path);
+                        bindings::planner::convbnworld::plan::load_weights(&wid, p.epsilon, weights.as_slice(), bias.as_slice(), scale.as_slice(), beta.as_slice(), mean.as_slice(), var.as_slice());
+                        CARREGADOS_23.with(|c| { c.borrow_mut().insert(wid.clone()); });
+                    }
+                    let conv_groups = if p.groups == 0 { 1 } else { p.groups };
+                    let data = bindings::planner::convbnworld::plan::Data {
+                        input: current_input,
+                        output: Vec::new(),
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::convbnworld::plan::convbn_w(
+                        &wid, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, conv_groups, &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 24 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 24 na GPU vai pela via residente")
+                    // 10/12: pesos uma vez só por camada (weight-id = caminho do arquivo de pesos)
+                    thread_local! {
+                        static CARREGADOS_24: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_24.with(|c| !c.borrow().contains(&wid)) {
+                    let weights = load_weights_file_cached(&p.weight_path);
+                    let bias = load_weights_file_cached(&p.bias_path);
+                    let scale = load_weights_file_cached(&p.scale_path);
+                    let beta  = load_weights_file_cached(&p.beta_path);
+                    let mean  = load_weights_file_cached(&p.mean_path);
+                    let var   = load_weights_file_cached(&p.var_path);
+                        bindings::planner::convbnreluworld::plan::load_weights(&wid, p.epsilon, weights.as_slice(), bias.as_slice(), scale.as_slice(), beta.as_slice(), mean.as_slice(), var.as_slice());
+                        CARREGADOS_24.with(|c| { c.borrow_mut().insert(wid.clone()); });
+                    }
+                    let conv_groups = if p.groups == 0 { 1 } else { p.groups };
+                    let data = bindings::planner::convbnreluworld::plan::Data {
+                        input: current_input,
+                        output: Vec::new(),
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::convbnreluworld::plan::convbnrelu_w(
+                        &wid, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, conv_groups, &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 25 => {
-                    // 10/11 (4c): passo GPU local é tratado pela via residente
-                    // antes do match; aqui nunca chega.
-                    unreachable!("4c: tipo 25 na GPU vai pela via residente")
+                    // 10/12: pesos uma vez só por camada (weight-id = caminho do arquivo de pesos)
+                    thread_local! {
+                        static CARREGADOS_25: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_25.with(|c| !c.borrow().contains(&wid)) {
+                    let weights = load_weights_file_cached(&p.weight_path);
+                    let bias = load_weights_file_cached(&p.bias_path);
+                    let scale = load_weights_file_cached(&p.scale_path);
+                    let beta  = load_weights_file_cached(&p.beta_path);
+                    let mean  = load_weights_file_cached(&p.mean_path);
+                    let var   = load_weights_file_cached(&p.var_path);
+                        bindings::planner::convbnsiluworld::plan::load_weights(&wid, p.epsilon, weights.as_slice(), bias.as_slice(), scale.as_slice(), beta.as_slice(), mean.as_slice(), var.as_slice());
+                        CARREGADOS_25.with(|c| { c.borrow_mut().insert(wid.clone()); });
+                    }
+                    let conv_groups = if p.groups == 0 { 1 } else { p.groups };
+                    let data = bindings::planner::convbnsiluworld::plan::Data {
+                        input: current_input,
+                        output: Vec::new(),
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::convbnsiluworld::plan::convbnsilu_w(
+                        &wid, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, conv_groups, &data,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
                 },
                 26 => {
                     if let Some(first_branch) = add_branches.remove(&current_step) {
@@ -2629,7 +1971,6 @@ impl bindings::exports::wasi::cli::run::Guest for Component {
         // A2: um arquivo de log por grupo (porta).
         LOG_PATH.with(|p| *p.borrow_mut() = format!("receiver_logs_{}.jsonl", port));
         PROF_PORT.with(|p| *p.borrow_mut() = port.to_string()); // 07/12
-        gpu_boot_perfil(); // 08/12: perfil da placa
 
         println!("Listening on {}", bind_addr);
 
