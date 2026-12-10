@@ -138,9 +138,10 @@ class Banco:
     def pipeline(self, code, wg=None):
         key = (code, wg)
         if key not in self._pl:
-            comp = {"module": self.dev.create_shader_module(code=code), "entry_point": "main"}
-            if wg:
-                comp["constants"] = {"WG": wg}
+            # 10/12: WG vira constante no texto do shader (o wgpu/naga do pip mais novo
+            # não aceita override em @workgroup_size; vale em qualquer versão).
+            src = code.replace("override WG: u32 = 256u;", f"const WG: u32 = {int(wg or 256)}u;")
+            comp = {"module": self.dev.create_shader_module(code=src), "entry_point": "main"}
             self._pl[key] = self.dev.create_compute_pipeline(layout="auto", compute=comp)
         return self._pl[key]
 
