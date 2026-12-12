@@ -1,0 +1,185 @@
+label,grupo,item,mediana,p10_ou_bytes,p90_ou_us
+r18f2-gpu-med,etapa,client serializa,0.042,0.04,0.047
+r18f2-gpu-med,etapa,client→handler (conexão + envio),0.119,0.11,0.129
+r18f2-gpu-med,etapa,handler decodifica,0.0,0.0,0.0
+r18f2-gpu-med,etapa,handler lê models.json + grafo + tabela,0.004,0.004,0.005
+r18f2-gpu-med,etapa,handler serializa,0.002,0.002,0.003
+r18f2-gpu-med,etapa,chega na caixa de entrada,0.0825,0.067,0.087
+r18f2-gpu-med,etapa,caixa de entrada lê o quadro,0.1075,0.101,0.114
+r18f2-gpu-med,etapa,fila da caixa de entrada,0.006,0.006,0.007
+r18f2-gpu-med,etapa,grupo aceita a conexão,0.7515000000000001,0.671,0.796
+r18f2-gpu-med,etapa,grupo lê o quadro,0.1495,0.138,0.16
+r18f2-gpu-med,etapa,grupo decodifica,0.045,0.043,0.05
+r18f2-gpu-med,etapa,passos do modelo,3.9925,3.846,5.033
+r18f2-gpu-med,etapa,grupo responde ao client,0.1205,0.094,0.146
+r18f2-gpu-med,etapa,resposta chega ao client,-0.02,-0.021,-0.011
+r18f2-gpu-med,etapa,client decodifica,0.001,0.0,0.002
+r18f2-gpu-med,componente,gpu (CPU): preparo + envio do comando,1.7365,1.6840000000000004,2.9040000000000004
+r18f2-gpu-med,componente,gpu (CPU): download (inclui esperar a GPU terminar),1.386,1.286,1.561
+r18f2-gpu-med,componente,"entre passos (fila, rota, log)",0.6575,0.641,0.6869999999999998
+r18f2-gpu-med,componente,gpu (CPU): upload,0.1495,0.144,0.156
+r18f2-gpu-med,tipo,gemm/gpu,1.443,1.336,1.612
+r18f2-gpu-med,tipo,convbnrelu/gpu,0.6565000000000001,0.6350000000000001,0.6740000000000002
+r18f2-gpu-med,tipo,convbn/gpu,0.5195,0.5059999999999999,0.6709999999999999
+r18f2-gpu-med,tipo,addrelu/gpu,0.502,0.48,0.56
+r18f2-gpu-med,tipo,maxpool/gpu,0.0555,0.053,0.061
+r18f2-gpu-med,tipo,gap/gpu,0.0485,0.041,0.055
+r18f2-gpu-med,tipo,flatten/gpu,0.02,0.016,0.023
+r18f2-gpu-med,gpu_relogio,execução na GPU,2.9107200000000004,2.88768,3.195904000000001
+r18f2-gpu-med,gpu_relogio,GPU parada entre passos,0.44953600000000005,0.44543999999999995,0.480256
+r18f2-gpu-med,gpu_tipo,convbn,1.2293120000000002,1.222656,1.2482559999999998
+r18f2-gpu-med,gpu_tipo,convbnrelu,1.20832,1.19808,1.231872
+r18f2-gpu-med,gpu_tipo,addrelu,0.33126399999999995,0.32972799999999997,0.336896
+r18f2-gpu-med,gpu_tipo,gemm,0.045056,0.044032,0.04608
+r18f2-gpu-med,gpu_tipo,maxpool,0.044032,0.043008,0.044032
+r18f2-gpu-med,gpu_tipo,gap,0.032768,0.032768,0.03584
+r18f2-gpu-med,gpu_tipo,flatten,0.011264,0.011264,0.012288
+r18f2-gpu-med,trecho_MBps,caixa de entrada lê,5601.553738317757,602154.0,107.5
+r18f2-gpu-med,trecho_MBps,caixa de entrada → grupo,6617.076923076923,602154.0,91.0
+r18f2-gpu-med,trecho_MBps,grupo → client (write),212.73684210526315,4042.0,19.0
+r18f2-gpu-med,trecho_MBps,client → handler,5060.2733050847455,602130.0,119.0
+r18f2-gpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),2966.2758620689656,602154.0,203.0
+r18f2-gpu-med,trecho_MBps,GPU upload,4027.550067114094,602112.0,149.5
+r18f2-gpu-med,trecho_MBps,GPU download,2.886008895404041,4000.0,1386.0
+r50f2-gpu-med,etapa,client serializa,0.0515,0.047,0.06
+r50f2-gpu-med,etapa,client→handler (conexão + envio),0.179,0.16,0.2
+r50f2-gpu-med,etapa,handler decodifica,0.0,0.0,0.0
+r50f2-gpu-med,etapa,handler lê models.json + grafo + tabela,0.009,0.008,0.01
+r50f2-gpu-med,etapa,handler serializa,0.0055,0.005,0.006
+r50f2-gpu-med,etapa,chega na caixa de entrada,0.121,0.109,0.137
+r50f2-gpu-med,etapa,caixa de entrada lê o quadro,0.122,0.117,0.132
+r50f2-gpu-med,etapa,fila da caixa de entrada,0.009,0.008,0.013
+r50f2-gpu-med,etapa,grupo aceita a conexão,0.659,0.589,0.75
+r50f2-gpu-med,etapa,grupo lê o quadro,0.144,0.137,0.172
+r50f2-gpu-med,etapa,grupo decodifica,0.049,0.047,0.054
+r50f2-gpu-med,etapa,passos do modelo,9.358,9.204,10.28
+r50f2-gpu-med,etapa,grupo responde ao client,0.14150000000000001,0.121,0.181
+r50f2-gpu-med,etapa,resposta chega ao client,-0.016,-0.023,-0.014
+r50f2-gpu-med,etapa,client decodifica,0.0005,0.0,0.001
+r50f2-gpu-med,componente,gpu (CPU): preparo + envio do comando,5.189999999999998,4.003999999999998,7.198000000000002
+r50f2-gpu-med,componente,gpu (CPU): download (inclui esperar a GPU terminar),2.4299999999999997,0.771,3.681
+r50f2-gpu-med,componente,"entre passos (fila, rota, log)",1.5499999999999998,1.4689999999999994,1.9419999999999993
+r50f2-gpu-med,componente,gpu (CPU): upload,0.1555,0.15,0.162
+r50f2-gpu-med,tipo,convbnrelu/gpu,2.5005,1.8550000000000002,3.4379999999999984
+r50f2-gpu-med,tipo,gemm/gpu,2.4875,0.874,3.739
+r50f2-gpu-med,tipo,addrelu/gpu,1.1230000000000002,1.0350000000000004,2.2689999999999997
+r50f2-gpu-med,tipo,convbn/gpu,1.0305,0.9150000000000004,2.334
+r50f2-gpu-med,tipo,maxpool/gpu,0.0645,0.058,0.079
+r50f2-gpu-med,tipo,gap/gpu,0.052,0.045,0.109
+r50f2-gpu-med,tipo,flatten/gpu,0.02,0.017,0.032
+r50f2-gpu-med,gpu_relogio,execução na GPU,7.113215999999998,7.050239999999995,7.766015999999997
+r50f2-gpu-med,gpu_relogio,GPU parada entre passos,1.0250240000000006,1.0127360000000014,1.5687679999999997
+r50f2-gpu-med,gpu_tipo,convbnrelu,3.810816,3.7806079999999995,4.2997760000000005
+r50f2-gpu-med,gpu_tipo,convbn,2.358784,2.3296,2.4494079999999996
+r50f2-gpu-med,gpu_tipo,addrelu,0.7572480000000001,0.7485440000000001,0.8355840000000001
+r50f2-gpu-med,gpu_tipo,gemm,0.077824,0.075776,0.078848
+r50f2-gpu-med,gpu_tipo,gap,0.051712,0.0512,0.052224
+r50f2-gpu-med,gpu_tipo,maxpool,0.044032,0.043008,0.045056
+r50f2-gpu-med,gpu_tipo,flatten,0.011776,0.011264,0.012288
+r50f2-gpu-med,trecho_MBps,caixa de entrada lê,4935.688524590164,602154.0,122.0
+r50f2-gpu-med,trecho_MBps,caixa de entrada → grupo,5874.812964020559,602154.0,102.5
+r50f2-gpu-med,trecho_MBps,grupo → client (write),175.7391304347826,4042.0,23.0
+r50f2-gpu-med,trecho_MBps,client → handler,3363.9597378277153,602130.0,179.0
+r50f2-gpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),2352.1640625,602154.0,256.0
+r50f2-gpu-med,trecho_MBps,GPU upload,3872.1429280397024,602112.0,155.5
+r50f2-gpu-med,trecho_MBps,GPU download,1.647305739945334,4000.0,2430.0
+vggf-gpu-med,etapa,client serializa,0.048,0.044,0.05
+vggf-gpu-med,etapa,client→handler (conexão + envio),0.146,0.131,0.158
+vggf-gpu-med,etapa,handler decodifica,0.0,0.0,0.0
+vggf-gpu-med,etapa,handler lê models.json + grafo + tabela,0.008,0.006,0.01
+vggf-gpu-med,etapa,handler serializa,0.005,0.004,0.006
+vggf-gpu-med,etapa,chega na caixa de entrada,0.1055,0.089,0.113
+vggf-gpu-med,etapa,caixa de entrada lê o quadro,0.1185,0.115,0.127
+vggf-gpu-med,etapa,fila da caixa de entrada,0.01,0.007,0.012
+vggf-gpu-med,etapa,grupo aceita a conexão,0.661,0.589,0.784
+vggf-gpu-med,etapa,grupo lê o quadro,0.1615,0.149,0.247
+vggf-gpu-med,etapa,grupo decodifica,0.049,0.047,0.06
+vggf-gpu-med,etapa,passos do modelo,15.0085,14.743,15.828
+vggf-gpu-med,etapa,grupo responde ao client,0.16,0.13,0.18
+vggf-gpu-med,etapa,resposta chega ao client,-0.02,-0.027,-0.017
+vggf-gpu-med,etapa,client decodifica,0.0,0.0,0.001
+vggf-gpu-med,componente,gpu (CPU): download (inclui esperar a GPU terminar),12.871500000000001,11.882,13.699
+vggf-gpu-med,componente,gpu (CPU): preparo + envio do comando,1.4120000000000001,1.318,2.648
+vggf-gpu-med,componente,"entre passos (fila, rota, log)",0.5465,0.5230000000000015,0.588000000000001
+vggf-gpu-med,componente,gpu (CPU): upload,0.1525,0.145,0.163
+vggf-gpu-med,tipo,gemm/gpu,13.027999999999999,12.029,13.846
+vggf-gpu-med,tipo,convbnrelu/gpu,0.9400000000000004,0.8990000000000004,2.0650000000000004
+vggf-gpu-med,tipo,maxpool/gpu,0.232,0.22100000000000003,0.297
+vggf-gpu-med,tipo,relu/gpu,0.094,0.091,0.107
+vggf-gpu-med,tipo,flatten/gpu,0.0645,0.061,0.076
+vggf-gpu-med,tipo,dropout/gpu,0.041999999999999996,0.04,0.045
+vggf-gpu-med,gpu_relogio,execução na GPU,13.830656000000003,13.329407999999999,14.155776000000001
+vggf-gpu-med,gpu_relogio,GPU parada entre passos,0.347136,0.335872,0.35840000000000005
+vggf-gpu-med,gpu_tipo,convbnrelu,10.332159999999998,9.939968,10.917888
+vggf-gpu-med,gpu_tipo,gemm,2.8032000000000004,2.792448,3.171328
+vggf-gpu-med,gpu_tipo,maxpool,0.298496,0.292864,0.305152
+vggf-gpu-med,gpu_tipo,relu,0.065536,0.062464000000000006,0.067584
+vggf-gpu-med,gpu_tipo,flatten,0.037888,0.036864,0.039936
+vggf-gpu-med,gpu_tipo,dropout,0.025088,0.024576,0.026624000000000002
+vggf-gpu-med,trecho_MBps,caixa de entrada lê,5081.558823529412,602154.0,118.5
+vggf-gpu-med,trecho_MBps,caixa de entrada → grupo,5680.698113207547,602154.0,106.0
+vggf-gpu-med,trecho_MBps,grupo → client (write),175.7391304347826,4042.0,23.0
+vggf-gpu-med,trecho_MBps,client → handler,4124.178082191781,602130.0,146.0
+vggf-gpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),2488.2821576763486,602154.0,242.0
+vggf-gpu-med,trecho_MBps,GPU upload,3948.3178534571725,602112.0,152.5
+vggf-gpu-med,trecho_MBps,GPU download,0.31076443306314827,4000.0,12871.5
+yolof-gpu-med,etapa,client serializa,0.441,0.413,0.539
+yolof-gpu-med,etapa,client→handler (conexão + envio),1.1855,1.091,1.562
+yolof-gpu-med,etapa,handler decodifica,0.0,0.0,0.0
+yolof-gpu-med,etapa,handler lê models.json + grafo + tabela,0.011,0.01,0.018
+yolof-gpu-med,etapa,handler serializa,0.006,0.005,0.009
+yolof-gpu-med,etapa,chega na caixa de entrada,0.16,0.126,0.192
+yolof-gpu-med,etapa,caixa de entrada lê o quadro,1.3410000000000002,1.241,1.534
+yolof-gpu-med,etapa,fila da caixa de entrada,0.0225,0.01,0.038
+yolof-gpu-med,etapa,grupo aceita a conexão,0.2205,0.146,0.272
+yolof-gpu-med,etapa,grupo lê o quadro,1.3845,1.278,1.568
+yolof-gpu-med,etapa,grupo decodifica,0.618,0.586,0.693
+yolof-gpu-med,etapa,passos do modelo,23.002499999999998,18.871,28.594
+yolof-gpu-med,etapa,grupo responde ao client,0.8425,0.807,0.883
+yolof-gpu-med,etapa,resposta chega ao client,-0.0285,-0.036,0.101
+yolof-gpu-med,etapa,client decodifica,0.3265,0.298,0.454
+yolof-gpu-med,componente,gpu (CPU): preparo + envio do comando,14.913499999999999,11.908000000000001,18.692
+yolof-gpu-med,componente,"entre passos (fila, rota, log)",5.7515,4.122,7.869999999999997
+yolof-gpu-med,componente,gpu (CPU): download (inclui esperar a GPU terminar),1.6255000000000002,1.355,1.971
+yolof-gpu-med,componente,gpu (CPU): upload,1.162,1.143,1.209
+yolof-gpu-med,tipo,convbnsilu/gpu,7.200999999999999,5.646000000000002,8.604000000000001
+yolof-gpu-med,tipo,concat/gpu,4.593999999999999,3.4109999999999996,5.321999999999999
+yolof-gpu-med,tipo,add/gpu,2.21,1.3930000000000002,2.8139999999999996
+yolof-gpu-med,tipo,conv/gpu,1.0215,0.674,2.1239999999999997
+yolof-gpu-med,tipo,split/gpu,0.9480000000000001,0.7240000000000001,2.236
+yolof-gpu-med,tipo,matmul/gpu,0.26949999999999996,0.247,0.314
+yolof-gpu-med,tipo,reshape/gpu,0.24349999999999994,0.23,0.28
+yolof-gpu-med,tipo,transpose/gpu,0.16749999999999998,0.156,0.192
+yolof-gpu-med,tipo,softmax/gpu,0.1505,0.083,0.22499999999999998
+yolof-gpu-med,tipo,maxpool/gpu,0.14900000000000002,0.124,0.172
+yolof-gpu-med,tipo,mul/gpu,0.14750000000000002,0.118,0.177
+yolof-gpu-med,tipo,resize/gpu,0.1175,0.07700000000000001,0.14100000000000001
+yolof-gpu-med,tipo,sub/gpu,0.11549999999999999,0.094,0.125
+yolof-gpu-med,tipo,slice/gpu,0.096,0.08099999999999999,0.13699999999999998
+yolof-gpu-med,tipo,div/gpu,0.048,0.037,0.078
+yolof-gpu-med,tipo,sigmoid/gpu,0.0475,0.037,0.053
+yolof-gpu-med,gpu_relogio,execução na GPU,15.39481600000001,12.418048000000015,17.312768000000005
+yolof-gpu-med,gpu_relogio,GPU parada entre passos,5.168127999999994,3.272704000000007,8.42751999999999
+yolof-gpu-med,gpu_tipo,convbnsilu,8.368127999999999,7.132159999999999,9.781248
+yolof-gpu-med,gpu_tipo,concat,1.8365440000000004,1.337344,2.2251520000000005
+yolof-gpu-med,gpu_tipo,add,1.2170240000000003,0.8919040000000005,1.593344
+yolof-gpu-med,gpu_tipo,conv,0.907776,0.7454719999999999,1.455104
+yolof-gpu-med,gpu_tipo,split,0.718848,0.579584,1.8452480000000004
+yolof-gpu-med,gpu_tipo,softmax,0.576,0.548864,0.6051839999999999
+yolof-gpu-med,gpu_tipo,matmul,0.434688,0.41472,0.46284800000000004
+yolof-gpu-med,gpu_tipo,transpose,0.1664,0.15257600000000002,0.19456
+yolof-gpu-med,gpu_tipo,reshape,0.13721599999999998,0.13414399999999999,0.14336
+yolof-gpu-med,gpu_tipo,mul,0.12544,0.089088,0.146432
+yolof-gpu-med,gpu_tipo,maxpool,0.119808,0.109568,0.173056
+yolof-gpu-med,gpu_tipo,resize,0.0896,0.086016,0.105472
+yolof-gpu-med,gpu_tipo,sub,0.08652800000000001,0.06656000000000001,0.10649600000000001
+yolof-gpu-med,gpu_tipo,slice,0.062976,0.055296,0.101376
+yolof-gpu-med,gpu_tipo,sigmoid,0.049664,0.039936,0.059392
+yolof-gpu-med,gpu_tipo,div,0.036351999999999995,0.027648,0.04608
+yolof-gpu-med,trecho_MBps,caixa de entrada lê,3665.3740490871237,4915242.0,1341.0
+yolof-gpu-med,trecho_MBps,caixa de entrada → grupo,4828.332023575638,4915242.0,1018.0
+yolof-gpu-med,trecho_MBps,grupo → client (write),4991.090819542947,2822442.0,565.5
+yolof-gpu-med,trecho_MBps,client → handler,4146.13231426693,4915218.0,1185.5
+yolof-gpu-med,trecho_MBps,handler → caixa de entrada (connect+write+ack),3195.8876769869976,4915242.0,1538.0
+yolof-gpu-med,trecho_MBps,GPU upload,4229.951497619317,4915200.0,1162.0
+yolof-gpu-med,trecho_MBps,GPU download,1736.8243880167815,2822400.0,1625.5

@@ -38,3 +38,8 @@ resnet/sys_test/prof_on
 resnet/sys_test/log_off
 resnet/sys_test/routing_table.json.anterior
 resnet/components/client/output_received.bin
+# 12/12
+resnet/sys_test2/
+resnet/sys_test/cut_ctl_version.txt
+resnet/sys_test/outbox_off
+resnet/sys_test/routing_table_ortbkp_*.json

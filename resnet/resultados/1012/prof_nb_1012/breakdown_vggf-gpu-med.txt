@@ -1,0 +1,53 @@
+
+=== vggf-gpu-med: 30 requisições com perfil completo
+e2e no client: 16.47 (16.15–17.40) ms
+
+1) Linha do tempo (etapas consecutivas; a soma fecha com o e2e)
+   client serializa                                          0.05 (0.04–0.05) ms    0.3%
+   client→handler (conexão + envio)                          0.15 (0.13–0.16) ms    0.9%
+   handler decodifica                                        0.00 (0.00–0.00) ms    0.0%
+   handler lê models.json + grafo + tabela                   0.01 (0.01–0.01) ms    0.0%
+   handler serializa                                         0.01 (0.00–0.01) ms    0.0%
+   chega na caixa de entrada                                 0.11 (0.09–0.11) ms    0.6%
+   caixa de entrada lê o quadro                              0.12 (0.12–0.13) ms    0.7%
+   fila da caixa de entrada                                  0.01 (0.01–0.01) ms    0.1%
+   grupo aceita a conexão                                    0.66 (0.59–0.78) ms    4.0%
+   grupo lê o quadro                                         0.16 (0.15–0.25) ms    1.0%
+   grupo decodifica                                          0.05 (0.05–0.06) ms    0.3%
+   passos do modelo                                       15.01 (14.74–15.83) ms   91.1%
+   grupo responde ao client                                  0.16 (0.13–0.18) ms    1.0%
+   resposta chega ao client                               -0.02 (-0.03–-0.02) ms   -0.1%
+   client decodifica                                         0.00 (0.00–0.00) ms    0.0%
+
+2) Dentro dos passos (soma por requisição)
+   gpu (CPU): download (inclui esperar a GPU terminar)       12.87 (11.88–13.70) ms   78.2%
+   gpu (CPU): preparo + envio do comando                     1.41 (1.32–2.65) ms    8.6%
+   entre passos (fila, rota, log)                            0.55 (0.52–0.59) ms    3.3%
+   gpu (CPU): upload                                         0.15 (0.14–0.16) ms    0.9%
+
+3) Por tipo de operador (soma por requisição; ms)
+   gemm       gpu   passos   3  total    13.03   download (inclui esperar a GPU terminar) 12.87  preparo + envio do comando 0.15
+   convbnrelu gpu   passos  13  total     0.94   upload 0.15  preparo + envio do comando 0.78
+   maxpool    gpu   passos   5  total     0.23   preparo + envio do comando 0.23
+   relu       gpu   passos   2  total     0.09   preparo + envio do comando 0.09
+   flatten    gpu   passos   3  total     0.06   preparo + envio do comando 0.06
+   dropout    gpu   passos   2  total     0.04   preparo + envio do comando 0.04
+
+5) Relógio da GPU (marcas de tempo da própria GPU; soma por requisição; ms)
+   execução na GPU                                        13.83 (13.33–14.16) ms
+   GPU parada entre passos                                   0.35 (0.34–0.36) ms
+   convbnrelu  passos  13   execução   10.332 ms
+   gemm        passos   3   execução    2.803 ms
+   maxpool     passos   5   execução    0.298 ms
+   relu        passos   2   execução    0.066 ms
+   flatten     passos   3   execução    0.038 ms
+   dropout     passos   2   execução    0.025 ms
+
+4) Bytes e vazão por trecho (mediana por ocorrência)
+   caixa de entrada lê                                  0.602 MB     0.118 ms     5081.6 MB/s  (n=30)
+   caixa de entrada → grupo                             0.602 MB     0.106 ms     5680.7 MB/s  (n=30)
+   grupo → client (write)                               0.004 MB     0.023 ms      175.7 MB/s  (n=30)
+   client → handler                                     0.602 MB     0.146 ms     4124.2 MB/s  (n=30)
+   handler → caixa de entrada (connect+write+ack)       0.602 MB     0.242 ms     2488.3 MB/s  (n=30)
+   GPU upload                                           0.602 MB     0.152 ms     3948.3 MB/s  (n=30)
+   GPU download                                         0.004 MB    12.871 ms        0.3 MB/s  (n=30)
