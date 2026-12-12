@@ -7,7 +7,7 @@ set -uo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 export WASI_SDK="${WASI_SDK:-/opt/wasi-sdk}"
 FAILED=()
-for name in convbnsilu addrelu; do
+for name in convbnsilu addrelu convbnsiluadd; do
   echo "--- $name (CPU) ---"
   (
     set -e
@@ -24,7 +24,7 @@ for name in convbnsilu addrelu; do
   )
   if [ $? -ne 0 ]; then FAILED+=("$name"); fi
 done
-for name in conv_gpu convbn_gpu convbnrelu_gpu convbnsilu_gpu bn_gpu maxpool_gpu gap_gpu gemm_gpu ops_gpu; do
+for name in conv_gpu convbn_gpu convbnrelu_gpu convbnsilu_gpu convbnsiluadd_gpu bn_gpu maxpool_gpu gap_gpu gemm_gpu ops_gpu; do
   echo "--- $name (GPU) ---"
   (
     set -e
@@ -37,7 +37,7 @@ for name in conv_gpu convbn_gpu convbnrelu_gpu convbnsilu_gpu bn_gpu maxpool_gpu
   if [ $? -ne 0 ]; then FAILED+=("$name"); fi
 done
 if [ ${#FAILED[@]} -eq 0 ]; then
-  echo "=== 11 kernels de 08/12 compilados com sucesso (2 CPU + 9 GPU) ==="
+  echo "=== 13 kernels compilados com sucesso (3 CPU + 10 GPU; 11/12: + convbnsiluadd) ==="
 else
   echo "=== Falharam: ${FAILED[*]} ==="; exit 1
 fi

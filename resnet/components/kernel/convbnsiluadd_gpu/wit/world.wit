@@ -1,0 +1,30 @@
+package planner:convbnsiluaddworld;
+
+// 11/12: Conv (+BN opcional) + SiLU + Add do resíduo (kernel_type 27), via
+// residente na GPU. Mesma convolução do convbnsilu (gpu_common), com o
+// epílogo out = silu(conv*a + b) + res. `res` = tensor do outro ramo do Add
+// (mesmo tamanho da saída).
+interface plan {
+    use wasi:webgpu/webgpu@0.3.0-rc.2.{gpu-device, gpu-buffer};
+
+    set-device-profile: func(profile: list<u32>);
+
+    record data {
+        input: list<f32>,
+        output: list<f32>,
+        reply-to: string,
+        kernels: list<u8>,
+        current-kernel: u32,
+        request: u32,
+        from-step: u32,
+    model-id: u32
+    }
+
+    convbnsiluadd-load-weights: func(dev: borrow<gpu-device>, weight-id: string, epsilon: f32, weights: list<f32>, bias: list<f32>, scale: list<f32>, beta: list<f32>, mean: list<f32>, var: list<f32>);
+    convbnsiluadd-r: func(dev: borrow<gpu-device>, weight-id: string, c-out: u32, c-in: u32, h-in: u32, w-in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32, input: borrow<gpu-buffer>, res: borrow<gpu-buffer>) -> gpu-buffer;
+}
+
+world convbnsiluaddworld-gpu {
+    import wasi:webgpu/webgpu@0.3.0-rc.2;
+    export plan;
+}

@@ -92,7 +92,7 @@ def step_floats(steps_by_id, step_id, depth=0):
 
 def step_macs(st):
     p = st["params"]; kt = st["kernel_type"]
-    if kt in (1, 23, 24, 25):  # 08/12: + 25 convbnsilu
+    if kt in (1, 23, 24, 25, 27):  # 08/12: + 25 convbnsilu; 11/12: + 27 convbnsiluadd
         oh = (p["h_in"] + 2 * p["padding"] - p["kh"]) // p["stride"] + 1
         ow = (p["w_in"] + 2 * p["padding"] - p["kw"]) // p["stride"] + 1
         return p["cout"] * (p["cin"] // max(1, p["groups"])) * p["kh"] * p["kw"] * oh * ow
@@ -123,7 +123,8 @@ def valid_cuts(steps):
 
 
 def main():
-    if not os.path.basename(os.getcwd()) == "sys_test":
+    # 12/12: aceita também cópias da pasta (sys_test2 = 2º sys na mesma máquina)
+    if not os.path.basename(os.getcwd()).startswith("sys_test"):
         sys.exit("rode de dentro de resnet/sys_test/")
     a = sys.argv[1:]
     if not a or a[0] not in ("init", "peer", "assign", "show", "cuts", "cut", "uncut"):

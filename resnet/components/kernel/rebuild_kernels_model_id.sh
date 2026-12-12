@@ -54,6 +54,7 @@ CPU_KERNELS=(
   convbn
   convbnrelu
   convbnsilu
+  convbnsiluadd
   div
   dropout
   flatten
@@ -84,6 +85,7 @@ GPU_KERNELS=(
   convbn_gpu
   convbnrelu_gpu
   convbnsilu_gpu
+  convbnsiluadd_gpu
   bn_gpu
   maxpool_gpu
   gap_gpu
@@ -146,7 +148,7 @@ done
 
 echo ""
 if [ ${#FAILED[@]} -eq 0 ]; then
-  echo "=== Tudo rebuildado com sucesso (26 CPU + 9 GPU) ==="
+  echo "=== Tudo rebuildado com sucesso (27 CPU + 10 GPU) ==="
 else
   echo "=== Falharam: ${FAILED[*]} ==="
   echo "Corrija e rode de novo só pra esses (o script é idempotente por kernel)."

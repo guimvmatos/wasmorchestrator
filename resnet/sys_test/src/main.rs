@@ -112,7 +112,8 @@ struct SystemMetrics {
 /// 09/11: + 23 (Conv+BN) e 24 (Conv+BN+Relu), kernels fundidos.
 /// 08/12: + 25 (Conv+BN+SiLU). O 26 (Add+Relu) não entra: não tem variante GPU
 /// própria; vai pela via residente (opsgpu) quando o grupo tem GPU.
-const GPU_CAPABLE_KERNELS: &[u8] = &[1, 2, 4, 6, 8, 10, 11, 12, 17, 23, 24, 25];
+/// 11/12: + 27 (Conv+BN+SiLU + Add do resíduo).
+const GPU_CAPABLE_KERNELS: &[u8] = &[1, 2, 4, 6, 8, 10, 11, 12, 17, 23, 24, 25, 27];
 
 /// Caminho do crate do Dynamic Builder relativo ao cwd do sys (sys_test/).
 /// #### TODO: ajustar se a árvore de pastas mudar.
@@ -840,12 +841,15 @@ fn handle_orchestrator(mut stream: TcpStream, state: &mut SysRuntime, node_id: u
 }
 
 fn main() -> std::io::Result<()> {
-    let listener = TcpListener::bind("0.0.0.0:9999")?; //#### TODO: colocar o ip da maquina local ou 0.0.0.0. é por onde o seu sys vai ouvir
     let args: Vec<String> = std::env::args().collect();
     let positional: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--")).collect();
     let my_node_id: u8 = positional.first().and_then(|s| s.parse().ok()).unwrap_or(1);
     let my_ip_owned: String = positional.get(1).map(|s| s.to_string()).unwrap_or_else(|| "127.0.0.1".to_string());
     let my_ip: &str = &my_ip_owned;
+    // 12/12: plano de controle no IP do nó (antes 0.0.0.0). Permite dois sys
+    // na mesma máquina em IPs de loopback diferentes (127.0.0.1 e 127.0.0.2),
+    // como se fossem duas máquinas.
+    let listener = TcpListener::bind((my_ip, 9999u16))?;
     let no_gpu = args.iter().any(|a| a == "--no-gpu")
         || std::env::var("SYS_NO_GPU").map(|v| v == "1").unwrap_or(false);
     let _ = NO_GPU.set(no_gpu);

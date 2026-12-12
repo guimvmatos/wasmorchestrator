@@ -39,12 +39,15 @@ CONVBNRELU_KERNEL_TYPE = 24
 # 08/12: Conv(+BN)+SiLU (25) e Add+Relu (26).
 CONVBNSILU_KERNEL_TYPE = 25
 ADDRELU_KERNEL_TYPE = 26
+CONVBNSILUADD_KERNEL_TYPE = 27  # 11/12: Conv(+BN)+SiLU + Add do resíduo
 FUSED_KERNEL_TYPES = {"silu": SILU_KERNEL_TYPE, "convbn": CONVBN_KERNEL_TYPE,
                       "convbnrelu": CONVBNRELU_KERNEL_TYPE,
                       "convsilu": CONVBNSILU_KERNEL_TYPE, "convbnsilu": CONVBNSILU_KERNEL_TYPE,
-                      "addrelu": ADDRELU_KERNEL_TYPE}
+                      "addrelu": ADDRELU_KERNEL_TYPE,
+                      "convsiluadd": CONVBNSILUADD_KERNEL_TYPE, "convbnsiluadd": CONVBNSILUADD_KERNEL_TYPE}
 FUSE_CONV_BN = True   # --no-fuse-conv-bn desliga (e desliga também as de 08/12)
 FUSE_NEW = True       # 08/12: --no-fuse-new desliga só as fusões 25/26
+FUSE_RES = True       # 11/12: --no-fuse-res desliga só a fusão 27 (Conv+SiLU+Add do resíduo)
 MODEL_NAME = ""       # --name sobrescreve o nome derivado do .onnx
 
 # Registro central de modelos — mora em resnet/models.json (um nível acima
@@ -309,6 +312,74 @@ def try_fuse_conv_silu_add_relu(entries, graph_output_names, initializers):
     return result
 
 
+def try_fuse_conv_silu_residual(entries, graph_output_names, initializers):
+    """
+    11/12: roda depois do try_fuse_conv_silu_add_relu.
+      ("convsilu"|"convbnsilu", ...) -> ("raw", Add) vira ("convsiluadd"|"convbnsiluadd", ..., add) -> 27
+    O Add soma a saída da conv com um ramo anterior (resíduo do YOLO). Critérios:
+    a saída da conv tem UM consumidor (o Add), não é saída do grafo; o Add tem
+    dois tensores (nenhuma constante); o outro tensor (resíduo) vem de um passo
+    DIFERENTE do que alimenta a conv (o grupo separa as duas entradas pelo passo
+    de origem). Os passos dentro desse trecho (entre Split e Concat) não são
+    pontos de corte válidos, então nenhum corte é perdido.
+    """
+    output_to_consumers = {}
+    producer_of = {}
+    for idx, entry in enumerate(entries):
+        for n in entry[1:]:
+            for inp in n.input:
+                output_to_consumers.setdefault(inp, []).append(idx)
+        for out in entry_output_node(entry).output:
+            producer_of[out] = idx
+
+    def single_consumer(tensor):
+        if tensor in graph_output_names:
+            return None
+        consumers = set(output_to_consumers.get(tensor, []))
+        if len(consumers) != 1:
+            return None
+        return next(iter(consumers))
+
+    absorbed = set()
+    fused_at = {}
+    for idx, entry in enumerate(entries):
+        if idx in absorbed or entry[0] not in ("convsilu", "convbnsilu"):
+            continue
+        out = entry_output_node(entry).output[0]
+        cidx = single_consumer(out)
+        if cidx is None or cidx in absorbed or cidx in fused_at:
+            continue
+        centry = entries[cidx]
+        if centry[0] != "raw" or centry[1].op_type != "Add":
+            continue
+        add = centry[1]
+        if len(add.input) != 2 or add.input[0] in initializers or add.input[1] in initializers:
+            continue
+        if out not in add.input:
+            continue
+        res = add.input[1] if add.input[0] == out else add.input[0]
+        if res == out:
+            continue
+        conv_in = entry[1].input[0]
+        p_res = producer_of.get(res)
+        p_in = producer_of.get(conv_in)
+        if p_res is None or p_in is None or p_res == p_in:
+            continue
+        kind = "convsiluadd" if entry[0] == "convsilu" else "convbnsiluadd"
+        fused_at[idx] = (kind,) + tuple(entry[1:]) + (add,)
+        absorbed.add(cidx)
+
+    result = []
+    for idx, entry in enumerate(entries):
+        if idx in fused_at:
+            result.append(fused_at[idx])
+        elif idx in absorbed:
+            continue
+        else:
+            result.append(entry)
+    return result
+
+
 def entry_output_node(entry):
     """Nó cuja saída é a saída real da entrada (último da cadeia fundida)."""
     return entry[-1]
@@ -484,6 +555,10 @@ def extract_dfg(onnx_path, output_json, weights_dir="bin_weights", input_shape=(
             n25 = sum(1 for e in fused_nodes if e[0] in ("convsilu", "convbnsilu"))
             n26 = sum(1 for e in fused_nodes if e[0] == "addrelu")
             print(f"[FUSAO] Conv(+BN)+SiLU (25): {n25} | Add+Relu (26): {n26}")
+            if FUSE_RES:
+                fused_nodes = try_fuse_conv_silu_residual(fused_nodes, graph_output_names, initializers)
+                n27 = sum(1 for e in fused_nodes if e[0] in ("convsiluadd", "convbnsiluadd"))
+                print(f"[FUSAO] Conv(+BN)+SiLU+Add do resíduo (27): {n27}")
 
     # Mapear saídas para os passos. Para um par fundido, só o output do
     # Mul (a saída real do SiLU) conta — o output do Sigmoid interno nunca
@@ -496,9 +571,9 @@ def extract_dfg(onnx_path, output_json, weights_dir="bin_weights", input_shape=(
     # 5. Segundo passe: construir os StepNodes e extrair os pesos
     steps = []
     for step_id, entry in enumerate(fused_nodes, start=1):
-        if entry[0] in ("convbn", "convbnrelu", "convsilu", "convbnsilu"):
+        if entry[0] in ("convbn", "convbnrelu", "convsilu", "convbnsilu", "convsiluadd", "convbnsiluadd"):
             conv_node = entry[1]
-            bn_node = entry[2] if entry[0] in ("convbn", "convbnrelu", "convbnsilu") else None
+            bn_node = entry[2] if entry[0] in ("convbn", "convbnrelu", "convbnsilu", "convbnsiluadd") else None
             kernel_type = FUSED_KERNEL_TYPES[entry[0]]
             last_node = entry_output_node(entry)
             # Nome do último nó (ex: "resnetv15_stage1_relu0"), que é o
@@ -541,7 +616,7 @@ def extract_dfg(onnx_path, output_json, weights_dir="bin_weights", input_shape=(
         w_in = in_shape[3] if len(in_shape) > 3 and in_shape[3] is not None else 224
 
         # Preencher atributos específicos de cada operador
-        if kernel_type in (CONVBN_KERNEL_TYPE, CONVBNRELU_KERNEL_TYPE, CONVBNSILU_KERNEL_TYPE):
+        if kernel_type in (CONVBN_KERNEL_TYPE, CONVBNRELU_KERNEL_TYPE, CONVBNSILU_KERNEL_TYPE, CONVBNSILUADD_KERNEL_TYPE):
             params = conv_params(conv_node, initializers, weights_dir, c_in, h_in, w_in)
             if bn_node is not None:
                 params.update(bn_weight_params(bn_node, initializers, weights_dir))
@@ -551,6 +626,13 @@ def extract_dfg(onnx_path, output_json, weights_dir="bin_weights", input_shape=(
                 params.update({"scale_path": "", "beta_path": "", "mean_path": "",
                                "var_path": "", "epsilon": 1e-5})
             params["fused_layers"] = [n.name for n in entry[1:]]
+            if kernel_type == CONVBNSILUADD_KERNEL_TYPE:
+                # 11/12: lhs_step = passo que alimenta a conv; rhs_step = passo do resíduo.
+                add_node = entry[-1]
+                conv_out = entry[-2].output[0]
+                res_name = add_node.input[1] if add_node.input[0] == conv_out else add_node.input[0]
+                params["lhs_step"] = tensor_producer.get(conv_node.input[0])
+                params["rhs_step"] = tensor_producer.get(res_name)
 
         elif kernel_type == ADDRELU_KERNEL_TYPE:  # 08/12: Add+Relu (resíduo)
             params = {"fused_layers": [n.name for n in entry[1:]]}
@@ -923,6 +1005,8 @@ if __name__ == "__main__":
                         help="Não fundir Conv+BN(+Relu) nos kernels 23/24 (gera o DFG antigo, com 1/2/3 separados)")
     parser.add_argument("--no-fuse-new", action="store_true",
                         help="08/12: não fundir Conv(+BN)+SiLU (25) nem Add+Relu (26) (gera o DFG fundido de 07/12, só 23/24)")
+    parser.add_argument("--no-fuse-res", action="store_true",
+                        help="11/12: não fundir Conv(+BN)+SiLU + Add do resíduo (27)")
     parser.add_argument("--name", type=str, default="",
                         help="Nome do modelo no DFG/models.json (padrão: nome do .onnx). "
                              "Um nome novo ganha um model_id novo; um nome existente atualiza a entrada.")
@@ -930,6 +1014,7 @@ if __name__ == "__main__":
 
     FUSE_CONV_BN = not args.no_fuse_conv_bn
     FUSE_NEW = not args.no_fuse_new
+    FUSE_RES = not args.no_fuse_res
     MODEL_NAME = args.name
 
     extract_dfg(args.onnx, args.output, args.weights_dir)

@@ -1,0 +1,5057 @@
+{
+  "model": "yolo26n-fused3",
+  "steps": [
+    {
+      "step": 1,
+      "name": "/model.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.0.conv.bias.bin",
+        "cout": 16,
+        "cin": 3,
+        "groups": 1,
+        "h_in": 640,
+        "w_in": 640,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.0/conv/Conv",
+          "/model.0/act/Sigmoid",
+          "/model.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        2
+      ]
+    },
+    {
+      "step": 2,
+      "name": "/model.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.1.conv.bias.bin",
+        "cout": 32,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 320,
+        "w_in": 320,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.1/conv/Conv",
+          "/model.1/act/Sigmoid",
+          "/model.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        3
+      ]
+    },
+    {
+      "step": 3,
+      "name": "/model.2/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.2.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.2.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 160,
+        "w_in": 160,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.2/cv1/conv/Conv",
+          "/model.2/cv1/act/Sigmoid",
+          "/model.2/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        4
+      ]
+    },
+    {
+      "step": 4,
+      "name": "/model.2/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          32,
+          160,
+          160
+        ],
+        "split": [
+          16,
+          16
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        7,
+        5,
+        6
+      ],
+      "output_routes": [
+        {
+          "to_step": 7,
+          "output_index": 0
+        },
+        {
+          "to_step": 5,
+          "output_index": 1
+        },
+        {
+          "to_step": 6,
+          "output_index": 1
+        },
+        {
+          "to_step": 7,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "name": "/model.2/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.2.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.2.m.0.cv1.conv.bias.bin",
+        "cout": 8,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 160,
+        "w_in": 160,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.2/m.0/cv1/conv/Conv",
+          "/model.2/m.0/cv1/act/Sigmoid",
+          "/model.2/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        6
+      ]
+    },
+    {
+      "step": 6,
+      "name": "/model.2/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.2.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.2.m.0.cv2.conv.bias.bin",
+        "cout": 16,
+        "cin": 8,
+        "groups": 1,
+        "h_in": 160,
+        "w_in": 160,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.2/m.0/cv2/conv/Conv",
+          "/model.2/m.0/cv2/act/Sigmoid",
+          "/model.2/m.0/cv2/act/Mul",
+          "/model.2/m.0/Add"
+        ],
+        "lhs_step": 5,
+        "rhs_step": 4
+      },
+      "next_steps": [
+        7
+      ]
+    },
+    {
+      "step": 7,
+      "name": "/model.2/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 4,
+            "shape": [
+              1,
+              16,
+              160,
+              160
+            ]
+          },
+          {
+            "const": false,
+            "step": 4,
+            "shape": [
+              1,
+              16,
+              160,
+              160
+            ]
+          },
+          {
+            "const": false,
+            "step": 6,
+            "shape": [
+              1,
+              16,
+              160,
+              160
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        8
+      ]
+    },
+    {
+      "step": 8,
+      "name": "/model.2/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.2.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.2.cv2.conv.bias.bin",
+        "cout": 64,
+        "cin": 48,
+        "groups": 1,
+        "h_in": 160,
+        "w_in": 160,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.2/cv2/conv/Conv",
+          "/model.2/cv2/act/Sigmoid",
+          "/model.2/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        9
+      ]
+    },
+    {
+      "step": 9,
+      "name": "/model.3/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.3.conv.weight.bin",
+        "bias_path": "../bin_weights/model.3.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 160,
+        "w_in": 160,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.3/conv/Conv",
+          "/model.3/act/Sigmoid",
+          "/model.3/act/Mul"
+        ]
+      },
+      "next_steps": [
+        10
+      ]
+    },
+    {
+      "step": 10,
+      "name": "/model.4/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.4.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.4.cv1.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.4/cv1/conv/Conv",
+          "/model.4/cv1/act/Sigmoid",
+          "/model.4/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        11
+      ]
+    },
+    {
+      "step": 11,
+      "name": "/model.4/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          64,
+          80,
+          80
+        ],
+        "split": [
+          32,
+          32
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        14,
+        12,
+        13
+      ],
+      "output_routes": [
+        {
+          "to_step": 14,
+          "output_index": 0
+        },
+        {
+          "to_step": 12,
+          "output_index": 1
+        },
+        {
+          "to_step": 13,
+          "output_index": 1
+        },
+        {
+          "to_step": 14,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 12,
+      "name": "/model.4/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.4.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.4.m.0.cv1.conv.bias.bin",
+        "cout": 16,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.4/m.0/cv1/conv/Conv",
+          "/model.4/m.0/cv1/act/Sigmoid",
+          "/model.4/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        13
+      ]
+    },
+    {
+      "step": 13,
+      "name": "/model.4/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.4.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.4.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.4/m.0/cv2/conv/Conv",
+          "/model.4/m.0/cv2/act/Sigmoid",
+          "/model.4/m.0/cv2/act/Mul",
+          "/model.4/m.0/Add"
+        ],
+        "lhs_step": 12,
+        "rhs_step": 11
+      },
+      "next_steps": [
+        14
+      ]
+    },
+    {
+      "step": 14,
+      "name": "/model.4/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 11,
+            "shape": [
+              1,
+              32,
+              80,
+              80
+            ]
+          },
+          {
+            "const": false,
+            "step": 11,
+            "shape": [
+              1,
+              32,
+              80,
+              80
+            ]
+          },
+          {
+            "const": false,
+            "step": 13,
+            "shape": [
+              1,
+              32,
+              80,
+              80
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        15
+      ]
+    },
+    {
+      "step": 15,
+      "name": "/model.4/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.4.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.4.cv2.conv.bias.bin",
+        "cout": 128,
+        "cin": 96,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.4/cv2/conv/Conv",
+          "/model.4/cv2/act/Sigmoid",
+          "/model.4/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        16,
+        85
+      ]
+    },
+    {
+      "step": 16,
+      "name": "/model.5/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.5.conv.weight.bin",
+        "bias_path": "../bin_weights/model.5.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.5/conv/Conv",
+          "/model.5/act/Sigmoid",
+          "/model.5/act/Mul"
+        ]
+      },
+      "next_steps": [
+        17
+      ]
+    },
+    {
+      "step": 17,
+      "name": "/model.6/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.cv1.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/cv1/conv/Conv",
+          "/model.6/cv1/act/Sigmoid",
+          "/model.6/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        18
+      ]
+    },
+    {
+      "step": 18,
+      "name": "/model.6/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          128,
+          40,
+          40
+        ],
+        "split": [
+          64,
+          64
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        27,
+        19,
+        20
+      ],
+      "output_routes": [
+        {
+          "to_step": 27,
+          "output_index": 0
+        },
+        {
+          "to_step": 19,
+          "output_index": 1
+        },
+        {
+          "to_step": 20,
+          "output_index": 1
+        },
+        {
+          "to_step": 27,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 19,
+      "name": "/model.6/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/cv1/conv/Conv",
+          "/model.6/m.0/cv1/act/Sigmoid",
+          "/model.6/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        21,
+        22
+      ]
+    },
+    {
+      "step": 20,
+      "name": "/model.6/m.0/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/cv2/conv/Conv",
+          "/model.6/m.0/cv2/act/Sigmoid",
+          "/model.6/m.0/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        25
+      ]
+    },
+    {
+      "step": 21,
+      "name": "/model.6/m.0/m/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.m.0.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/m/m.0/cv1/conv/Conv",
+          "/model.6/m.0/m/m.0/cv1/act/Sigmoid",
+          "/model.6/m.0/m/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        22
+      ]
+    },
+    {
+      "step": 22,
+      "name": "/model.6/m.0/m/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/m/m.0/cv2/conv/Conv",
+          "/model.6/m.0/m/m.0/cv2/act/Sigmoid",
+          "/model.6/m.0/m/m.0/cv2/act/Mul",
+          "/model.6/m.0/m/m.0/Add"
+        ],
+        "lhs_step": 21,
+        "rhs_step": 19
+      },
+      "next_steps": [
+        23,
+        24
+      ]
+    },
+    {
+      "step": 23,
+      "name": "/model.6/m.0/m/m.1/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.m.1.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.m.1.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/m/m.1/cv1/conv/Conv",
+          "/model.6/m.0/m/m.1/cv1/act/Sigmoid",
+          "/model.6/m.0/m/m.1/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        24
+      ]
+    },
+    {
+      "step": 24,
+      "name": "/model.6/m.0/m/m.1/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.m.1.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.m.1.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/m/m.1/cv2/conv/Conv",
+          "/model.6/m.0/m/m.1/cv2/act/Sigmoid",
+          "/model.6/m.0/m/m.1/cv2/act/Mul",
+          "/model.6/m.0/m/m.1/Add"
+        ],
+        "lhs_step": 23,
+        "rhs_step": 22
+      },
+      "next_steps": [
+        25
+      ]
+    },
+    {
+      "step": 25,
+      "name": "/model.6/m.0/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 24,
+            "shape": [
+              1,
+              32,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 20,
+            "shape": [
+              1,
+              32,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        26
+      ]
+    },
+    {
+      "step": 26,
+      "name": "/model.6/m.0/cv3/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.m.0.cv3.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.m.0.cv3.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/m.0/cv3/conv/Conv",
+          "/model.6/m.0/cv3/act/Sigmoid",
+          "/model.6/m.0/cv3/act/Mul"
+        ]
+      },
+      "next_steps": [
+        27
+      ]
+    },
+    {
+      "step": 27,
+      "name": "/model.6/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 18,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 18,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 26,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        28
+      ]
+    },
+    {
+      "step": 28,
+      "name": "/model.6/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.6.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.6.cv2.conv.bias.bin",
+        "cout": 128,
+        "cin": 192,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.6/cv2/conv/Conv",
+          "/model.6/cv2/act/Sigmoid",
+          "/model.6/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        29,
+        71
+      ]
+    },
+    {
+      "step": 29,
+      "name": "/model.7/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.7.conv.weight.bin",
+        "bias_path": "../bin_weights/model.7.conv.bias.bin",
+        "cout": 256,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.7/conv/Conv",
+          "/model.7/act/Sigmoid",
+          "/model.7/act/Mul"
+        ]
+      },
+      "next_steps": [
+        30
+      ]
+    },
+    {
+      "step": 30,
+      "name": "/model.8/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.cv1.conv.bias.bin",
+        "cout": 256,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/cv1/conv/Conv",
+          "/model.8/cv1/act/Sigmoid",
+          "/model.8/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        31
+      ]
+    },
+    {
+      "step": 31,
+      "name": "/model.8/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          256,
+          20,
+          20
+        ],
+        "split": [
+          128,
+          128
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        40,
+        32,
+        33
+      ],
+      "output_routes": [
+        {
+          "to_step": 40,
+          "output_index": 0
+        },
+        {
+          "to_step": 32,
+          "output_index": 1
+        },
+        {
+          "to_step": 33,
+          "output_index": 1
+        },
+        {
+          "to_step": 40,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 32,
+      "name": "/model.8/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.cv1.conv.bias.bin",
+        "cout": 64,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/cv1/conv/Conv",
+          "/model.8/m.0/cv1/act/Sigmoid",
+          "/model.8/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        34,
+        35
+      ]
+    },
+    {
+      "step": 33,
+      "name": "/model.8/m.0/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.cv2.conv.bias.bin",
+        "cout": 64,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/cv2/conv/Conv",
+          "/model.8/m.0/cv2/act/Sigmoid",
+          "/model.8/m.0/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        38
+      ]
+    },
+    {
+      "step": 34,
+      "name": "/model.8/m.0/m/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.m.0.cv1.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/m/m.0/cv1/conv/Conv",
+          "/model.8/m.0/m/m.0/cv1/act/Sigmoid",
+          "/model.8/m.0/m/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        35
+      ]
+    },
+    {
+      "step": 35,
+      "name": "/model.8/m.0/m/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.m.0.cv2.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/m/m.0/cv2/conv/Conv",
+          "/model.8/m.0/m/m.0/cv2/act/Sigmoid",
+          "/model.8/m.0/m/m.0/cv2/act/Mul",
+          "/model.8/m.0/m/m.0/Add"
+        ],
+        "lhs_step": 34,
+        "rhs_step": 32
+      },
+      "next_steps": [
+        36,
+        37
+      ]
+    },
+    {
+      "step": 36,
+      "name": "/model.8/m.0/m/m.1/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.m.1.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.m.1.cv1.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/m/m.1/cv1/conv/Conv",
+          "/model.8/m.0/m/m.1/cv1/act/Sigmoid",
+          "/model.8/m.0/m/m.1/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        37
+      ]
+    },
+    {
+      "step": 37,
+      "name": "/model.8/m.0/m/m.1/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.m.1.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.m.1.cv2.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/m/m.1/cv2/conv/Conv",
+          "/model.8/m.0/m/m.1/cv2/act/Sigmoid",
+          "/model.8/m.0/m/m.1/cv2/act/Mul",
+          "/model.8/m.0/m/m.1/Add"
+        ],
+        "lhs_step": 36,
+        "rhs_step": 35
+      },
+      "next_steps": [
+        38
+      ]
+    },
+    {
+      "step": 38,
+      "name": "/model.8/m.0/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 37,
+            "shape": [
+              1,
+              64,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 33,
+            "shape": [
+              1,
+              64,
+              20,
+              20
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        39
+      ]
+    },
+    {
+      "step": 39,
+      "name": "/model.8/m.0/cv3/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.m.0.cv3.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.m.0.cv3.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/m.0/cv3/conv/Conv",
+          "/model.8/m.0/cv3/act/Sigmoid",
+          "/model.8/m.0/cv3/act/Mul"
+        ]
+      },
+      "next_steps": [
+        40
+      ]
+    },
+    {
+      "step": 40,
+      "name": "/model.8/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 31,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 31,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 39,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        41
+      ]
+    },
+    {
+      "step": 41,
+      "name": "/model.8/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.8.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.8.cv2.conv.bias.bin",
+        "cout": 256,
+        "cin": 384,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.8/cv2/conv/Conv",
+          "/model.8/cv2/act/Sigmoid",
+          "/model.8/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        42,
+        47
+      ]
+    },
+    {
+      "step": 42,
+      "name": "/model.9/cv1/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.9.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.9.cv1.conv.bias.bin",
+        "cout": 128,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        43,
+        46
+      ]
+    },
+    {
+      "step": 43,
+      "name": "/model.9/m/MaxPool",
+      "kernel_type": 4,
+      "params": {
+        "channels": 128,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 5,
+        "kw": 5,
+        "stride": 1,
+        "padding": 2
+      },
+      "next_steps": [
+        44,
+        46
+      ]
+    },
+    {
+      "step": 44,
+      "name": "/model.9/m_1/MaxPool",
+      "kernel_type": 4,
+      "params": {
+        "channels": 128,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 5,
+        "kw": 5,
+        "stride": 1,
+        "padding": 2
+      },
+      "next_steps": [
+        45,
+        46
+      ]
+    },
+    {
+      "step": 45,
+      "name": "/model.9/m_2/MaxPool",
+      "kernel_type": 4,
+      "params": {
+        "channels": 128,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 5,
+        "kw": 5,
+        "stride": 1,
+        "padding": 2
+      },
+      "next_steps": [
+        46
+      ]
+    },
+    {
+      "step": 46,
+      "name": "/model.9/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 42,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 43,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 44,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 45,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        47
+      ]
+    },
+    {
+      "step": 47,
+      "name": "/model.9/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.9.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.9.cv2.conv.bias.bin",
+        "cout": 256,
+        "cin": 512,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.9/cv2/conv/Conv",
+          "/model.9/cv2/act/Sigmoid",
+          "/model.9/cv2/act/Mul",
+          "/model.9/Add"
+        ],
+        "lhs_step": 46,
+        "rhs_step": 41
+      },
+      "next_steps": [
+        48
+      ]
+    },
+    {
+      "step": 48,
+      "name": "/model.10/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.10.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.cv1.conv.bias.bin",
+        "cout": 256,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.10/cv1/conv/Conv",
+          "/model.10/cv1/act/Sigmoid",
+          "/model.10/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        49
+      ]
+    },
+    {
+      "step": 49,
+      "name": "/model.10/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          256,
+          20,
+          20
+        ],
+        "split": [
+          128,
+          128
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        68,
+        50,
+        64
+      ],
+      "output_routes": [
+        {
+          "to_step": 68,
+          "output_index": 0
+        },
+        {
+          "to_step": 50,
+          "output_index": 1
+        },
+        {
+          "to_step": 64,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 50,
+      "name": "/model.10/m/m.0/attn/qkv/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.10.m.0.attn.qkv.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.m.0.attn.qkv.conv.bias.bin",
+        "cout": 256,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        51
+      ]
+    },
+    {
+      "step": 51,
+      "name": "/model.10/m/m.0/attn/Reshape",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        52
+      ]
+    },
+    {
+      "step": 52,
+      "name": "/model.10/m/m.0/attn/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 2,
+        "input_shape": [
+          1,
+          2,
+          128,
+          400
+        ],
+        "split": [
+          32,
+          32,
+          64
+        ],
+        "num_outputs": 3
+      },
+      "next_steps": [
+        53,
+        57,
+        54,
+        60
+      ],
+      "output_routes": [
+        {
+          "to_step": 53,
+          "output_index": 0
+        },
+        {
+          "to_step": 57,
+          "output_index": 1
+        },
+        {
+          "to_step": 54,
+          "output_index": 2
+        },
+        {
+          "to_step": 60,
+          "output_index": 2
+        }
+      ]
+    },
+    {
+      "step": 53,
+      "name": "/model.10/m/m.0/attn/Mul",
+      "kernel_type": 11,
+      "params": {
+        "const_path": "../bin_weights/_model.10_m_m.0_attn_Constant_1_output_0.bin",
+        "const_shape": []
+      },
+      "next_steps": [
+        55
+      ]
+    },
+    {
+      "step": 54,
+      "name": "/model.10/m/m.0/attn/Reshape_2",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        56
+      ]
+    },
+    {
+      "step": 55,
+      "name": "/model.10/m/m.0/attn/Transpose",
+      "kernel_type": 16,
+      "params": {
+        "input_shape": [
+          1,
+          2,
+          32,
+          400
+        ],
+        "perm": [
+          0,
+          1,
+          3,
+          2
+        ]
+      },
+      "next_steps": [
+        57
+      ]
+    },
+    {
+      "step": 56,
+      "name": "/model.10/m/m.0/attn/pe/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.10.m.0.attn.pe.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.m.0.attn.pe.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 128,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1
+      },
+      "next_steps": [
+        62
+      ]
+    },
+    {
+      "step": 57,
+      "name": "/model.10/m/m.0/attn/MatMul",
+      "kernel_type": 17,
+      "params": {
+        "lhs_shape": [
+          1,
+          2,
+          400,
+          32
+        ],
+        "rhs_shape": [
+          1,
+          2,
+          32,
+          400
+        ],
+        "lhs_step": 55,
+        "rhs_step": 52,
+        "lhs_const_path": "",
+        "rhs_const_path": ""
+      },
+      "next_steps": [
+        58
+      ]
+    },
+    {
+      "step": 58,
+      "name": "/model.10/m/m.0/attn/Softmax",
+      "kernel_type": 22,
+      "params": {
+        "input_shape": [
+          1,
+          2,
+          400,
+          400
+        ],
+        "axis": 3
+      },
+      "next_steps": [
+        59
+      ]
+    },
+    {
+      "step": 59,
+      "name": "/model.10/m/m.0/attn/Transpose_1",
+      "kernel_type": 16,
+      "params": {
+        "input_shape": [
+          1,
+          2,
+          400,
+          400
+        ],
+        "perm": [
+          0,
+          1,
+          3,
+          2
+        ]
+      },
+      "next_steps": [
+        60
+      ]
+    },
+    {
+      "step": 60,
+      "name": "/model.10/m/m.0/attn/MatMul_1",
+      "kernel_type": 17,
+      "params": {
+        "lhs_shape": [
+          1,
+          2,
+          64,
+          400
+        ],
+        "rhs_shape": [
+          1,
+          2,
+          400,
+          400
+        ],
+        "lhs_step": 52,
+        "rhs_step": 59,
+        "lhs_const_path": "",
+        "rhs_const_path": ""
+      },
+      "next_steps": [
+        61
+      ]
+    },
+    {
+      "step": 61,
+      "name": "/model.10/m/m.0/attn/Reshape_1",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        62
+      ]
+    },
+    {
+      "step": 62,
+      "name": "/model.10/m/m.0/attn/Add",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        63
+      ]
+    },
+    {
+      "step": 63,
+      "name": "/model.10/m/m.0/attn/proj/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.10.m.0.attn.proj.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.m.0.attn.proj.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        64
+      ]
+    },
+    {
+      "step": 64,
+      "name": "/model.10/m/m.0/Add",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        65,
+        67
+      ]
+    },
+    {
+      "step": 65,
+      "name": "/model.10/m/m.0/ffn/ffn.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.10.m.0.ffn.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.m.0.ffn.0.conv.bias.bin",
+        "cout": 256,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.10/m/m.0/ffn/ffn.0/conv/Conv",
+          "/model.10/m/m.0/ffn/ffn.0/act/Sigmoid",
+          "/model.10/m/m.0/ffn/ffn.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        66
+      ]
+    },
+    {
+      "step": 66,
+      "name": "/model.10/m/m.0/ffn/ffn.1/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.10.m.0.ffn.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.m.0.ffn.1.conv.bias.bin",
+        "cout": 128,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        67
+      ]
+    },
+    {
+      "step": 67,
+      "name": "/model.10/m/m.0/Add_1",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        68
+      ]
+    },
+    {
+      "step": 68,
+      "name": "/model.10/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 49,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 67,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        69
+      ]
+    },
+    {
+      "step": 69,
+      "name": "/model.10/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.10.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.10.cv2.conv.bias.bin",
+        "cout": 256,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.10/cv2/conv/Conv",
+          "/model.10/cv2/act/Sigmoid",
+          "/model.10/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        70,
+        125
+      ]
+    },
+    {
+      "step": 70,
+      "name": "/model.11/Resize",
+      "kernel_type": 18,
+      "params": {
+        "channels": 256,
+        "h_in": 20,
+        "w_in": 20,
+        "scale_h": 2.0,
+        "scale_w": 2.0,
+        "mode": "nearest"
+      },
+      "next_steps": [
+        71
+      ]
+    },
+    {
+      "step": 71,
+      "name": "/model.12/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 70,
+            "shape": [
+              1,
+              256,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 28,
+            "shape": [
+              1,
+              128,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        72
+      ]
+    },
+    {
+      "step": 72,
+      "name": "/model.13/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.cv1.conv.bias.bin",
+        "cout": 128,
+        "cin": 384,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/cv1/conv/Conv",
+          "/model.13/cv1/act/Sigmoid",
+          "/model.13/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        73
+      ]
+    },
+    {
+      "step": 73,
+      "name": "/model.13/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          128,
+          40,
+          40
+        ],
+        "split": [
+          64,
+          64
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        82,
+        74,
+        75
+      ],
+      "output_routes": [
+        {
+          "to_step": 82,
+          "output_index": 0
+        },
+        {
+          "to_step": 74,
+          "output_index": 1
+        },
+        {
+          "to_step": 75,
+          "output_index": 1
+        },
+        {
+          "to_step": 82,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 74,
+      "name": "/model.13/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/cv1/conv/Conv",
+          "/model.13/m.0/cv1/act/Sigmoid",
+          "/model.13/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        76,
+        77
+      ]
+    },
+    {
+      "step": 75,
+      "name": "/model.13/m.0/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/cv2/conv/Conv",
+          "/model.13/m.0/cv2/act/Sigmoid",
+          "/model.13/m.0/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        80
+      ]
+    },
+    {
+      "step": 76,
+      "name": "/model.13/m.0/m/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.m.0.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/m/m.0/cv1/conv/Conv",
+          "/model.13/m.0/m/m.0/cv1/act/Sigmoid",
+          "/model.13/m.0/m/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        77
+      ]
+    },
+    {
+      "step": 77,
+      "name": "/model.13/m.0/m/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/m/m.0/cv2/conv/Conv",
+          "/model.13/m.0/m/m.0/cv2/act/Sigmoid",
+          "/model.13/m.0/m/m.0/cv2/act/Mul",
+          "/model.13/m.0/m/m.0/Add"
+        ],
+        "lhs_step": 76,
+        "rhs_step": 74
+      },
+      "next_steps": [
+        78,
+        79
+      ]
+    },
+    {
+      "step": 78,
+      "name": "/model.13/m.0/m/m.1/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.m.1.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.m.1.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/m/m.1/cv1/conv/Conv",
+          "/model.13/m.0/m/m.1/cv1/act/Sigmoid",
+          "/model.13/m.0/m/m.1/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        79
+      ]
+    },
+    {
+      "step": 79,
+      "name": "/model.13/m.0/m/m.1/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.m.1.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.m.1.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/m/m.1/cv2/conv/Conv",
+          "/model.13/m.0/m/m.1/cv2/act/Sigmoid",
+          "/model.13/m.0/m/m.1/cv2/act/Mul",
+          "/model.13/m.0/m/m.1/Add"
+        ],
+        "lhs_step": 78,
+        "rhs_step": 77
+      },
+      "next_steps": [
+        80
+      ]
+    },
+    {
+      "step": 80,
+      "name": "/model.13/m.0/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 79,
+            "shape": [
+              1,
+              32,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 75,
+            "shape": [
+              1,
+              32,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        81
+      ]
+    },
+    {
+      "step": 81,
+      "name": "/model.13/m.0/cv3/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.m.0.cv3.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.m.0.cv3.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/m.0/cv3/conv/Conv",
+          "/model.13/m.0/cv3/act/Sigmoid",
+          "/model.13/m.0/cv3/act/Mul"
+        ]
+      },
+      "next_steps": [
+        82
+      ]
+    },
+    {
+      "step": 82,
+      "name": "/model.13/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 73,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 73,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 81,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        83
+      ]
+    },
+    {
+      "step": 83,
+      "name": "/model.13/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.13.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.13.cv2.conv.bias.bin",
+        "cout": 128,
+        "cin": 192,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.13/cv2/conv/Conv",
+          "/model.13/cv2/act/Sigmoid",
+          "/model.13/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        84,
+        101
+      ]
+    },
+    {
+      "step": 84,
+      "name": "/model.14/Resize",
+      "kernel_type": 18,
+      "params": {
+        "channels": 128,
+        "h_in": 40,
+        "w_in": 40,
+        "scale_h": 2.0,
+        "scale_w": 2.0,
+        "mode": "nearest"
+      },
+      "next_steps": [
+        85
+      ]
+    },
+    {
+      "step": 85,
+      "name": "/model.15/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 84,
+            "shape": [
+              1,
+              128,
+              80,
+              80
+            ]
+          },
+          {
+            "const": false,
+            "step": 15,
+            "shape": [
+              1,
+              128,
+              80,
+              80
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        86
+      ]
+    },
+    {
+      "step": 86,
+      "name": "/model.16/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.cv1.conv.bias.bin",
+        "cout": 64,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/cv1/conv/Conv",
+          "/model.16/cv1/act/Sigmoid",
+          "/model.16/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        87
+      ]
+    },
+    {
+      "step": 87,
+      "name": "/model.16/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          64,
+          80,
+          80
+        ],
+        "split": [
+          32,
+          32
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        96,
+        88,
+        89
+      ],
+      "output_routes": [
+        {
+          "to_step": 96,
+          "output_index": 0
+        },
+        {
+          "to_step": 88,
+          "output_index": 1
+        },
+        {
+          "to_step": 89,
+          "output_index": 1
+        },
+        {
+          "to_step": 96,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 88,
+      "name": "/model.16/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.cv1.conv.bias.bin",
+        "cout": 16,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/cv1/conv/Conv",
+          "/model.16/m.0/cv1/act/Sigmoid",
+          "/model.16/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        90,
+        91
+      ]
+    },
+    {
+      "step": 89,
+      "name": "/model.16/m.0/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.cv2.conv.bias.bin",
+        "cout": 16,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/cv2/conv/Conv",
+          "/model.16/m.0/cv2/act/Sigmoid",
+          "/model.16/m.0/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        94
+      ]
+    },
+    {
+      "step": 90,
+      "name": "/model.16/m.0/m/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.m.0.cv1.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/m/m.0/cv1/conv/Conv",
+          "/model.16/m.0/m/m.0/cv1/act/Sigmoid",
+          "/model.16/m.0/m/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        91
+      ]
+    },
+    {
+      "step": 91,
+      "name": "/model.16/m.0/m/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.m.0.cv2.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/m/m.0/cv2/conv/Conv",
+          "/model.16/m.0/m/m.0/cv2/act/Sigmoid",
+          "/model.16/m.0/m/m.0/cv2/act/Mul",
+          "/model.16/m.0/m/m.0/Add"
+        ],
+        "lhs_step": 90,
+        "rhs_step": 88
+      },
+      "next_steps": [
+        92,
+        93
+      ]
+    },
+    {
+      "step": 92,
+      "name": "/model.16/m.0/m/m.1/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.m.1.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.m.1.cv1.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/m/m.1/cv1/conv/Conv",
+          "/model.16/m.0/m/m.1/cv1/act/Sigmoid",
+          "/model.16/m.0/m/m.1/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        93
+      ]
+    },
+    {
+      "step": 93,
+      "name": "/model.16/m.0/m/m.1/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.m.1.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.m.1.cv2.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/m/m.1/cv2/conv/Conv",
+          "/model.16/m.0/m/m.1/cv2/act/Sigmoid",
+          "/model.16/m.0/m/m.1/cv2/act/Mul",
+          "/model.16/m.0/m/m.1/Add"
+        ],
+        "lhs_step": 92,
+        "rhs_step": 91
+      },
+      "next_steps": [
+        94
+      ]
+    },
+    {
+      "step": 94,
+      "name": "/model.16/m.0/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 93,
+            "shape": [
+              1,
+              16,
+              80,
+              80
+            ]
+          },
+          {
+            "const": false,
+            "step": 89,
+            "shape": [
+              1,
+              16,
+              80,
+              80
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        95
+      ]
+    },
+    {
+      "step": 95,
+      "name": "/model.16/m.0/cv3/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.m.0.cv3.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.m.0.cv3.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/m.0/cv3/conv/Conv",
+          "/model.16/m.0/cv3/act/Sigmoid",
+          "/model.16/m.0/cv3/act/Mul"
+        ]
+      },
+      "next_steps": [
+        96
+      ]
+    },
+    {
+      "step": 96,
+      "name": "/model.16/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 87,
+            "shape": [
+              1,
+              32,
+              80,
+              80
+            ]
+          },
+          {
+            "const": false,
+            "step": 87,
+            "shape": [
+              1,
+              32,
+              80,
+              80
+            ]
+          },
+          {
+            "const": false,
+            "step": 95,
+            "shape": [
+              1,
+              32,
+              80,
+              80
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        97
+      ]
+    },
+    {
+      "step": 97,
+      "name": "/model.16/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.16.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.16.cv2.conv.bias.bin",
+        "cout": 64,
+        "cin": 96,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.16/cv2/conv/Conv",
+          "/model.16/cv2/act/Sigmoid",
+          "/model.16/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        98,
+        99,
+        100
+      ]
+    },
+    {
+      "step": 98,
+      "name": "/model.17/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.17.conv.weight.bin",
+        "bias_path": "../bin_weights/model.17.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.17/conv/Conv",
+          "/model.17/act/Sigmoid",
+          "/model.17/act/Mul"
+        ]
+      },
+      "next_steps": [
+        101
+      ]
+    },
+    {
+      "step": 99,
+      "name": "/model.23/cv2.0/cv2.0.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.0.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.0.0.conv.bias.bin",
+        "cout": 16,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv2.0/cv2.0.0/conv/Conv",
+          "/model.23/cv2.0/cv2.0.0/act/Sigmoid",
+          "/model.23/cv2.0/cv2.0.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        102
+      ]
+    },
+    {
+      "step": 100,
+      "name": "/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.0.0.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.0.0.0.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 64,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.0/cv3.0.0/cv3.0.0.0/conv/Conv",
+          "/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Sigmoid",
+          "/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        103
+      ]
+    },
+    {
+      "step": 101,
+      "name": "/model.18/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 98,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 83,
+            "shape": [
+              1,
+              128,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        104
+      ]
+    },
+    {
+      "step": 102,
+      "name": "/model.23/cv2.0/cv2.0.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.0.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.0.1.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv2.0/cv2.0.1/conv/Conv",
+          "/model.23/cv2.0/cv2.0.1/act/Sigmoid",
+          "/model.23/cv2.0/cv2.0.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        105
+      ]
+    },
+    {
+      "step": 103,
+      "name": "/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.0.0.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.0.0.1.conv.bias.bin",
+        "cout": 80,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.0/cv3.0.0/cv3.0.0.1/conv/Conv",
+          "/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Sigmoid",
+          "/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        106
+      ]
+    },
+    {
+      "step": 104,
+      "name": "/model.19/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.cv1.conv.bias.bin",
+        "cout": 128,
+        "cin": 192,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/cv1/conv/Conv",
+          "/model.19/cv1/act/Sigmoid",
+          "/model.19/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        107
+      ]
+    },
+    {
+      "step": 105,
+      "name": "/model.23/cv2.0/cv2.0.2/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.0.2.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.0.2.bias.bin",
+        "cout": 4,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        108
+      ]
+    },
+    {
+      "step": 106,
+      "name": "/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.0.1.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.0.1.0.conv.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 80,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.0/cv3.0.1/cv3.0.1.0/conv/Conv",
+          "/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Sigmoid",
+          "/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        111
+      ]
+    },
+    {
+      "step": 107,
+      "name": "/model.19/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          128,
+          40,
+          40
+        ],
+        "split": [
+          64,
+          64
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        120,
+        109,
+        110
+      ],
+      "output_routes": [
+        {
+          "to_step": 120,
+          "output_index": 0
+        },
+        {
+          "to_step": 109,
+          "output_index": 1
+        },
+        {
+          "to_step": 110,
+          "output_index": 1
+        },
+        {
+          "to_step": 120,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 108,
+      "name": "/model.23/Reshape",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        165
+      ]
+    },
+    {
+      "step": 109,
+      "name": "/model.19/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/cv1/conv/Conv",
+          "/model.19/m.0/cv1/act/Sigmoid",
+          "/model.19/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        112,
+        115
+      ]
+    },
+    {
+      "step": 110,
+      "name": "/model.19/m.0/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/cv2/conv/Conv",
+          "/model.19/m.0/cv2/act/Sigmoid",
+          "/model.19/m.0/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        118
+      ]
+    },
+    {
+      "step": 111,
+      "name": "/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.0.1.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.0.1.1.conv.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.0/cv3.0.1/cv3.0.1.1/conv/Conv",
+          "/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Sigmoid",
+          "/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        113
+      ]
+    },
+    {
+      "step": 112,
+      "name": "/model.19/m.0/m/m.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.m.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.m.0.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/m/m.0/cv1/conv/Conv",
+          "/model.19/m.0/m/m.0/cv1/act/Sigmoid",
+          "/model.19/m.0/m/m.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        115
+      ]
+    },
+    {
+      "step": 113,
+      "name": "/model.23/cv3.0/cv3.0.2/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.0.2.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.0.2.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 1,
+        "h_in": 80,
+        "w_in": 80,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        114
+      ]
+    },
+    {
+      "step": 114,
+      "name": "/model.23/Reshape_3",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        177
+      ]
+    },
+    {
+      "step": 115,
+      "name": "/model.19/m.0/m/m.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.m.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.m.0.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/m/m.0/cv2/conv/Conv",
+          "/model.19/m.0/m/m.0/cv2/act/Sigmoid",
+          "/model.19/m.0/m/m.0/cv2/act/Mul",
+          "/model.19/m.0/m/m.0/Add"
+        ],
+        "lhs_step": 112,
+        "rhs_step": 109
+      },
+      "next_steps": [
+        116,
+        117
+      ]
+    },
+    {
+      "step": 116,
+      "name": "/model.19/m.0/m/m.1/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.m.1.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.m.1.cv1.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/m/m.1/cv1/conv/Conv",
+          "/model.19/m.0/m/m.1/cv1/act/Sigmoid",
+          "/model.19/m.0/m/m.1/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        117
+      ]
+    },
+    {
+      "step": 117,
+      "name": "/model.19/m.0/m/m.1/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.m.1.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.m.1.cv2.conv.bias.bin",
+        "cout": 32,
+        "cin": 32,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/m/m.1/cv2/conv/Conv",
+          "/model.19/m.0/m/m.1/cv2/act/Sigmoid",
+          "/model.19/m.0/m/m.1/cv2/act/Mul",
+          "/model.19/m.0/m/m.1/Add"
+        ],
+        "lhs_step": 116,
+        "rhs_step": 115
+      },
+      "next_steps": [
+        118
+      ]
+    },
+    {
+      "step": 118,
+      "name": "/model.19/m.0/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 117,
+            "shape": [
+              1,
+              32,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 110,
+            "shape": [
+              1,
+              32,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        119
+      ]
+    },
+    {
+      "step": 119,
+      "name": "/model.19/m.0/cv3/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.m.0.cv3.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.m.0.cv3.conv.bias.bin",
+        "cout": 64,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/m.0/cv3/conv/Conv",
+          "/model.19/m.0/cv3/act/Sigmoid",
+          "/model.19/m.0/cv3/act/Mul"
+        ]
+      },
+      "next_steps": [
+        120
+      ]
+    },
+    {
+      "step": 120,
+      "name": "/model.19/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 107,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 107,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          },
+          {
+            "const": false,
+            "step": 119,
+            "shape": [
+              1,
+              64,
+              40,
+              40
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        121
+      ]
+    },
+    {
+      "step": 121,
+      "name": "/model.19/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.19.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.19.cv2.conv.bias.bin",
+        "cout": 128,
+        "cin": 192,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.19/cv2/conv/Conv",
+          "/model.19/cv2/act/Sigmoid",
+          "/model.19/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        122,
+        123,
+        124
+      ]
+    },
+    {
+      "step": 122,
+      "name": "/model.20/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.20.conv.weight.bin",
+        "bias_path": "../bin_weights/model.20.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 2,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.20/conv/Conv",
+          "/model.20/act/Sigmoid",
+          "/model.20/act/Mul"
+        ]
+      },
+      "next_steps": [
+        125
+      ]
+    },
+    {
+      "step": 123,
+      "name": "/model.23/cv2.1/cv2.1.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.1.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.1.0.conv.bias.bin",
+        "cout": 16,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv2.1/cv2.1.0/conv/Conv",
+          "/model.23/cv2.1/cv2.1.0/act/Sigmoid",
+          "/model.23/cv2.1/cv2.1.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        126
+      ]
+    },
+    {
+      "step": 124,
+      "name": "/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.1.0.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.1.0.0.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 128,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.1/cv3.1.0/cv3.1.0.0/conv/Conv",
+          "/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Sigmoid",
+          "/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        127
+      ]
+    },
+    {
+      "step": 125,
+      "name": "/model.21/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 122,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 69,
+            "shape": [
+              1,
+              256,
+              20,
+              20
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        128
+      ]
+    },
+    {
+      "step": 126,
+      "name": "/model.23/cv2.1/cv2.1.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.1.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.1.1.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv2.1/cv2.1.1/conv/Conv",
+          "/model.23/cv2.1/cv2.1.1/act/Sigmoid",
+          "/model.23/cv2.1/cv2.1.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        129
+      ]
+    },
+    {
+      "step": 127,
+      "name": "/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.1.0.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.1.0.1.conv.bias.bin",
+        "cout": 80,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.1/cv3.1.0/cv3.1.0.1/conv/Conv",
+          "/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Sigmoid",
+          "/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        130
+      ]
+    },
+    {
+      "step": 128,
+      "name": "/model.22/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.22.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.cv1.conv.bias.bin",
+        "cout": 256,
+        "cin": 384,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.22/cv1/conv/Conv",
+          "/model.22/cv1/act/Sigmoid",
+          "/model.22/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        131
+      ]
+    },
+    {
+      "step": 129,
+      "name": "/model.23/cv2.1/cv2.1.2/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.1.2.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.1.2.bias.bin",
+        "cout": 4,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        132
+      ]
+    },
+    {
+      "step": 130,
+      "name": "/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.1.1.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.1.1.0.conv.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 80,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.1/cv3.1.1/cv3.1.1.0/conv/Conv",
+          "/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Sigmoid",
+          "/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        134
+      ]
+    },
+    {
+      "step": 131,
+      "name": "/model.22/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 1,
+        "input_shape": [
+          1,
+          256,
+          20,
+          20
+        ],
+        "split": [
+          128,
+          128
+        ],
+        "num_outputs": 2
+      },
+      "next_steps": [
+        156,
+        133,
+        135
+      ],
+      "output_routes": [
+        {
+          "to_step": 156,
+          "output_index": 0
+        },
+        {
+          "to_step": 133,
+          "output_index": 1
+        },
+        {
+          "to_step": 135,
+          "output_index": 1
+        },
+        {
+          "to_step": 156,
+          "output_index": 1
+        }
+      ]
+    },
+    {
+      "step": 132,
+      "name": "/model.23/Reshape_1",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        165
+      ]
+    },
+    {
+      "step": 133,
+      "name": "/model.22/m.0/m.0.0/cv1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.0.cv1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.0.cv1.conv.bias.bin",
+        "cout": 64,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.22/m.0/m.0.0/cv1/conv/Conv",
+          "/model.22/m.0/m.0.0/cv1/act/Sigmoid",
+          "/model.22/m.0/m.0.0/cv1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        135
+      ]
+    },
+    {
+      "step": 134,
+      "name": "/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.1.1.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.1.1.1.conv.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.1/cv3.1.1/cv3.1.1.1/conv/Conv",
+          "/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Sigmoid",
+          "/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        136
+      ]
+    },
+    {
+      "step": 135,
+      "name": "/model.22/m.0/m.0.0/Add",
+      "kernel_type": 27,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.0.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.0.cv2.conv.bias.bin",
+        "cout": 128,
+        "cin": 64,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.22/m.0/m.0.0/cv2/conv/Conv",
+          "/model.22/m.0/m.0.0/cv2/act/Sigmoid",
+          "/model.22/m.0/m.0.0/cv2/act/Mul",
+          "/model.22/m.0/m.0.0/Add"
+        ],
+        "lhs_step": 133,
+        "rhs_step": 131
+      },
+      "next_steps": [
+        138,
+        152
+      ]
+    },
+    {
+      "step": 136,
+      "name": "/model.23/cv3.1/cv3.1.2/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.1.2.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.1.2.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 1,
+        "h_in": 40,
+        "w_in": 40,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        137
+      ]
+    },
+    {
+      "step": 137,
+      "name": "/model.23/Reshape_4",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        177
+      ]
+    },
+    {
+      "step": 138,
+      "name": "/model.22/m.0/m.0.1/attn/qkv/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.1.attn.qkv.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.1.attn.qkv.conv.bias.bin",
+        "cout": 256,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        139
+      ]
+    },
+    {
+      "step": 139,
+      "name": "/model.22/m.0/m.0.1/attn/Reshape",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        140
+      ]
+    },
+    {
+      "step": 140,
+      "name": "/model.22/m.0/m.0.1/attn/Split",
+      "kernel_type": 13,
+      "params": {
+        "axis": 2,
+        "input_shape": [
+          1,
+          2,
+          128,
+          400
+        ],
+        "split": [
+          32,
+          32,
+          64
+        ],
+        "num_outputs": 3
+      },
+      "next_steps": [
+        141,
+        145,
+        142,
+        148
+      ],
+      "output_routes": [
+        {
+          "to_step": 141,
+          "output_index": 0
+        },
+        {
+          "to_step": 145,
+          "output_index": 1
+        },
+        {
+          "to_step": 142,
+          "output_index": 2
+        },
+        {
+          "to_step": 148,
+          "output_index": 2
+        }
+      ]
+    },
+    {
+      "step": 141,
+      "name": "/model.22/m.0/m.0.1/attn/Mul",
+      "kernel_type": 11,
+      "params": {
+        "const_path": "../bin_weights/_model.10_m_m.0_attn_Constant_1_output_0.bin",
+        "const_shape": []
+      },
+      "next_steps": [
+        143
+      ]
+    },
+    {
+      "step": 142,
+      "name": "/model.22/m.0/m.0.1/attn/Reshape_2",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        144
+      ]
+    },
+    {
+      "step": 143,
+      "name": "/model.22/m.0/m.0.1/attn/Transpose",
+      "kernel_type": 16,
+      "params": {
+        "input_shape": [
+          1,
+          2,
+          32,
+          400
+        ],
+        "perm": [
+          0,
+          1,
+          3,
+          2
+        ]
+      },
+      "next_steps": [
+        145
+      ]
+    },
+    {
+      "step": 144,
+      "name": "/model.22/m.0/m.0.1/attn/pe/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.1.attn.pe.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.1.attn.pe.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 128,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1
+      },
+      "next_steps": [
+        150
+      ]
+    },
+    {
+      "step": 145,
+      "name": "/model.22/m.0/m.0.1/attn/MatMul",
+      "kernel_type": 17,
+      "params": {
+        "lhs_shape": [
+          1,
+          2,
+          400,
+          32
+        ],
+        "rhs_shape": [
+          1,
+          2,
+          32,
+          400
+        ],
+        "lhs_step": 143,
+        "rhs_step": 140,
+        "lhs_const_path": "",
+        "rhs_const_path": ""
+      },
+      "next_steps": [
+        146
+      ]
+    },
+    {
+      "step": 146,
+      "name": "/model.22/m.0/m.0.1/attn/Softmax",
+      "kernel_type": 22,
+      "params": {
+        "input_shape": [
+          1,
+          2,
+          400,
+          400
+        ],
+        "axis": 3
+      },
+      "next_steps": [
+        147
+      ]
+    },
+    {
+      "step": 147,
+      "name": "/model.22/m.0/m.0.1/attn/Transpose_1",
+      "kernel_type": 16,
+      "params": {
+        "input_shape": [
+          1,
+          2,
+          400,
+          400
+        ],
+        "perm": [
+          0,
+          1,
+          3,
+          2
+        ]
+      },
+      "next_steps": [
+        148
+      ]
+    },
+    {
+      "step": 148,
+      "name": "/model.22/m.0/m.0.1/attn/MatMul_1",
+      "kernel_type": 17,
+      "params": {
+        "lhs_shape": [
+          1,
+          2,
+          64,
+          400
+        ],
+        "rhs_shape": [
+          1,
+          2,
+          400,
+          400
+        ],
+        "lhs_step": 140,
+        "rhs_step": 147,
+        "lhs_const_path": "",
+        "rhs_const_path": ""
+      },
+      "next_steps": [
+        149
+      ]
+    },
+    {
+      "step": 149,
+      "name": "/model.22/m.0/m.0.1/attn/Reshape_1",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        150
+      ]
+    },
+    {
+      "step": 150,
+      "name": "/model.22/m.0/m.0.1/attn/Add",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        151
+      ]
+    },
+    {
+      "step": 151,
+      "name": "/model.22/m.0/m.0.1/attn/proj/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.1.attn.proj.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.1.attn.proj.conv.bias.bin",
+        "cout": 128,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        152
+      ]
+    },
+    {
+      "step": 152,
+      "name": "/model.22/m.0/m.0.1/Add",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        153,
+        155
+      ]
+    },
+    {
+      "step": 153,
+      "name": "/model.22/m.0/m.0.1/ffn/ffn.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.1.ffn.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.1.ffn.0.conv.bias.bin",
+        "cout": 256,
+        "cin": 128,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.22/m.0/m.0.1/ffn/ffn.0/conv/Conv",
+          "/model.22/m.0/m.0.1/ffn/ffn.0/act/Sigmoid",
+          "/model.22/m.0/m.0.1/ffn/ffn.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        154
+      ]
+    },
+    {
+      "step": 154,
+      "name": "/model.22/m.0/m.0.1/ffn/ffn.1/conv/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.22.m.0.1.ffn.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.m.0.1.ffn.1.conv.bias.bin",
+        "cout": 128,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        155
+      ]
+    },
+    {
+      "step": 155,
+      "name": "/model.22/m.0/m.0.1/Add_1",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        156
+      ]
+    },
+    {
+      "step": 156,
+      "name": "/model.22/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 131,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 131,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          },
+          {
+            "const": false,
+            "step": 155,
+            "shape": [
+              1,
+              128,
+              20,
+              20
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        157
+      ]
+    },
+    {
+      "step": 157,
+      "name": "/model.22/cv2/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.22.cv2.conv.weight.bin",
+        "bias_path": "../bin_weights/model.22.cv2.conv.bias.bin",
+        "cout": 256,
+        "cin": 384,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.22/cv2/conv/Conv",
+          "/model.22/cv2/act/Sigmoid",
+          "/model.22/cv2/act/Mul"
+        ]
+      },
+      "next_steps": [
+        158,
+        159
+      ]
+    },
+    {
+      "step": 158,
+      "name": "/model.23/cv2.2/cv2.2.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.2.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.2.0.conv.bias.bin",
+        "cout": 16,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv2.2/cv2.2.0/conv/Conv",
+          "/model.23/cv2.2/cv2.2.0/act/Sigmoid",
+          "/model.23/cv2.2/cv2.2.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        160
+      ]
+    },
+    {
+      "step": 159,
+      "name": "/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.2.0.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.2.0.0.conv.bias.bin",
+        "cout": 256,
+        "cin": 256,
+        "groups": 256,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.2/cv3.2.0/cv3.2.0.0/conv/Conv",
+          "/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Sigmoid",
+          "/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        161
+      ]
+    },
+    {
+      "step": 160,
+      "name": "/model.23/cv2.2/cv2.2.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.2.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.2.1.conv.bias.bin",
+        "cout": 16,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv2.2/cv2.2.1/conv/Conv",
+          "/model.23/cv2.2/cv2.2.1/act/Sigmoid",
+          "/model.23/cv2.2/cv2.2.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        162
+      ]
+    },
+    {
+      "step": 161,
+      "name": "/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.2.0.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.2.0.1.conv.bias.bin",
+        "cout": 80,
+        "cin": 256,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.2/cv3.2.0/cv3.2.0.1/conv/Conv",
+          "/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Sigmoid",
+          "/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        163
+      ]
+    },
+    {
+      "step": 162,
+      "name": "/model.23/cv2.2/cv2.2.2/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv2.2.2.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv2.2.2.bias.bin",
+        "cout": 4,
+        "cin": 16,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        164
+      ]
+    },
+    {
+      "step": 163,
+      "name": "/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.2.1.0.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.2.1.0.conv.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 80,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 3,
+        "kw": 3,
+        "stride": 1,
+        "padding": 1,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.2/cv3.2.1/cv3.2.1.0/conv/Conv",
+          "/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Sigmoid",
+          "/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Mul"
+        ]
+      },
+      "next_steps": [
+        166
+      ]
+    },
+    {
+      "step": 164,
+      "name": "/model.23/Reshape_2",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        165
+      ]
+    },
+    {
+      "step": 165,
+      "name": "/model.23/Concat",
+      "kernel_type": 14,
+      "params": {
+        "axis": 2,
+        "input_order": [
+          {
+            "const": false,
+            "step": 108,
+            "shape": [
+              1,
+              4,
+              6400
+            ]
+          },
+          {
+            "const": false,
+            "step": 132,
+            "shape": [
+              1,
+              4,
+              1600
+            ]
+          },
+          {
+            "const": false,
+            "step": 164,
+            "shape": [
+              1,
+              4,
+              400
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        167,
+        168
+      ]
+    },
+    {
+      "step": 166,
+      "name": "/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul",
+      "kernel_type": 25,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.2.1.1.conv.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.2.1.1.conv.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0,
+        "scale_path": "",
+        "beta_path": "",
+        "mean_path": "",
+        "var_path": "",
+        "epsilon": 1e-05,
+        "fused_layers": [
+          "/model.23/cv3.2/cv3.2.1/cv3.2.1.1/conv/Conv",
+          "/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Sigmoid",
+          "/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul"
+        ]
+      },
+      "next_steps": [
+        173
+      ]
+    },
+    {
+      "step": 167,
+      "name": "/model.23/Slice",
+      "kernel_type": 19,
+      "params": {
+        "input_shape": [
+          1,
+          4,
+          8400
+        ],
+        "starts": [
+          0
+        ],
+        "ends": [
+          2
+        ],
+        "axes": [
+          1
+        ],
+        "steps": [
+          1
+        ]
+      },
+      "next_steps": [
+        169
+      ]
+    },
+    {
+      "step": 168,
+      "name": "/model.23/Slice_1",
+      "kernel_type": 19,
+      "params": {
+        "input_shape": [
+          1,
+          4,
+          8400
+        ],
+        "starts": [
+          2
+        ],
+        "ends": [
+          4
+        ],
+        "axes": [
+          1
+        ],
+        "steps": [
+          1
+        ]
+      },
+      "next_steps": [
+        170
+      ]
+    },
+    {
+      "step": 169,
+      "name": "/model.23/Sub",
+      "kernel_type": 20,
+      "params": {
+        "const_path": "../bin_weights/_model.23_Constant_12_output_0.bin",
+        "const_shape": [
+          1,
+          2,
+          8400
+        ],
+        "const_is_first": true
+      },
+      "next_steps": [
+        171,
+        172
+      ]
+    },
+    {
+      "step": 170,
+      "name": "/model.23/Add_1",
+      "kernel_type": 5,
+      "params": {
+        "const_path": "../bin_weights/_model.23_Constant_13_output_0.bin",
+        "const_shape": [
+          1,
+          2,
+          8400
+        ]
+      },
+      "next_steps": [
+        171,
+        172
+      ]
+    },
+    {
+      "step": 171,
+      "name": "/model.23/Add_2",
+      "kernel_type": 5,
+      "params": {},
+      "next_steps": [
+        174
+      ]
+    },
+    {
+      "step": 172,
+      "name": "/model.23/Sub_1",
+      "kernel_type": 20,
+      "params": {
+        "lhs_step": 170,
+        "rhs_step": 169
+      },
+      "next_steps": [
+        176
+      ]
+    },
+    {
+      "step": 173,
+      "name": "/model.23/cv3.2/cv3.2.2/Conv",
+      "kernel_type": 1,
+      "params": {
+        "weight_path": "../bin_weights/model.23.cv3.2.2.weight.bin",
+        "bias_path": "../bin_weights/model.23.cv3.2.2.bias.bin",
+        "cout": 80,
+        "cin": 80,
+        "groups": 1,
+        "h_in": 20,
+        "w_in": 20,
+        "kh": 1,
+        "kw": 1,
+        "stride": 1,
+        "padding": 0
+      },
+      "next_steps": [
+        175
+      ]
+    },
+    {
+      "step": 174,
+      "name": "/model.23/Div_1",
+      "kernel_type": 21,
+      "params": {
+        "const_path": "../bin_weights/_model.23_Constant_14_output_0.bin",
+        "const_shape": [],
+        "const_is_first": false
+      },
+      "next_steps": [
+        176
+      ]
+    },
+    {
+      "step": 175,
+      "name": "/model.23/Reshape_5",
+      "kernel_type": 15,
+      "params": {},
+      "next_steps": [
+        177
+      ]
+    },
+    {
+      "step": 176,
+      "name": "/model.23/Concat_2",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 174,
+            "shape": [
+              1,
+              2,
+              8400
+            ]
+          },
+          {
+            "const": false,
+            "step": 172,
+            "shape": [
+              1,
+              2,
+              8400
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        178
+      ]
+    },
+    {
+      "step": 177,
+      "name": "/model.23/Concat_1",
+      "kernel_type": 14,
+      "params": {
+        "axis": 2,
+        "input_order": [
+          {
+            "const": false,
+            "step": 114,
+            "shape": [
+              1,
+              80,
+              6400
+            ]
+          },
+          {
+            "const": false,
+            "step": 137,
+            "shape": [
+              1,
+              80,
+              1600
+            ]
+          },
+          {
+            "const": false,
+            "step": 175,
+            "shape": [
+              1,
+              80,
+              400
+            ]
+          }
+        ]
+      },
+      "next_steps": [
+        179
+      ]
+    },
+    {
+      "step": 178,
+      "name": "/model.23/Mul_2",
+      "kernel_type": 11,
+      "params": {
+        "const_path": "../bin_weights/_model.23_Constant_15_output_0.bin",
+        "const_shape": [
+          1,
+          8400
+        ]
+      },
+      "next_steps": [
+        180
+      ]
+    },
+    {
+      "step": 179,
+      "name": "/model.23/Sigmoid",
+      "kernel_type": 10,
+      "params": {},
+      "next_steps": [
+        180
+      ]
+    },
+    {
+      "step": 180,
+      "name": "/model.23/Concat_3",
+      "kernel_type": 14,
+      "params": {
+        "axis": 1,
+        "input_order": [
+          {
+            "const": false,
+            "step": 178,
+            "shape": [
+              1,
+              4,
+              8400
+            ]
+          },
+          {
+            "const": false,
+            "step": 179,
+            "shape": [
+              1,
+              80,
+              8400
+            ]
+          }
+        ]
+      },
+      "next_steps": []
+    }
+  ]
+}

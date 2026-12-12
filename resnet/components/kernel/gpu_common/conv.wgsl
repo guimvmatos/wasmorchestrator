@@ -20,7 +20,7 @@
 // limites padrão (256 threads/workgroup, 8 KB de memória de workgroup, até 7
 // buffers de armazenamento): roda em qualquer fabricante.
 //
-// Epílogo comum: v = acc*a[c] + b[c]; act 0 nada, 1 relu, 2 silu.
+// Epílogo comum: v = acc*a[c] + b[c]; act 0 nada, 1 relu, 2 silu, 3 silu + resíduo (11/12).
 struct ConvParams {
     c_out: u32,
     c_in: u32,
@@ -48,16 +48,20 @@ struct ConvParams {
 @group(0) @binding(5) var<storage, read_write> output_tensor: array<f32>;
 @group(0) @binding(6) var<storage, read_write> scratch: array<f32>;    // parciais do split-K / V do winograd
 @group(0) @binding(7) var<storage, read_write> scratch2: array<f32>;   // U (wino_wt) / M do winograd
+// 11/12: resíduo (convbnsiluadd, act 3): somado depois da SiLU. Nos outros, buffer vazio.
+@group(0) @binding(8) var<storage, read> res_tensor: array<f32>;
 
 var<workgroup> As: array<vec4<f32>, 256>; // [k(16)][m/4(16)]
 var<workgroup> Bs: array<vec4<f32>, 256>; // [k(16)][n/4(16)]
 
-fn epilogue(acc: f32, co: u32) -> f32 {
+fn epilogue(acc: f32, co: u32, idx: u32) -> f32 {
     var v = acc * bn_a[co] + bn_b[co];
     if (params.act == 1u) {
         v = max(v, 0.0);
     } else if (params.act == 2u) {
         v = v / (1.0 + exp(-v));
+    } else if (params.act == 3u) {
+        v = v / (1.0 + exp(-v)) + res_tensor[idx];
     }
     return v;
 }
@@ -196,7 +200,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>,
             for (var j = 0u; j < 4u; j = j + 1u) {
                 let gn = g.n0 + lid.x * 4u + j;
                 if (gn < g.N) {
-                    output_tensor[co * g.N + gn] = epilogue(acc[i][j], co);
+                    output_tensor[co * g.N + gn] = epilogue(acc[i][j], co, co * g.N + gn);
                 }
             }
         }
@@ -244,7 +248,7 @@ fn split_reduce(@builtin(global_invocation_id) gid: vec3<u32>,
     for (var f = 0u; f < params.ksplit; f = f + 1u) {
         s = s + scratch[f * total + i];
     }
-    output_tensor[i] = epilogue(s, i / N);
+    output_tensor[i] = epilogue(s, i / N, i);
 }
 
 // ---- Winograd F(2x2,3x3) -----------------------------------------------------
@@ -403,14 +407,14 @@ fn wino_out(@builtin(global_invocation_id) gid: vec3<u32>,
     let oy = th * 2u;
     let ox = tw * 2u;
     let ob = co * params.out_h * params.out_w;
-    output_tensor[ob + oy * params.out_w + ox] = epilogue(y00, co);
+    output_tensor[ob + oy * params.out_w + ox] = epilogue(y00, co, ob + oy * params.out_w + ox);
     if (ox + 1u < params.out_w) {
-        output_tensor[ob + oy * params.out_w + ox + 1u] = epilogue(y01, co);
+        output_tensor[ob + oy * params.out_w + ox + 1u] = epilogue(y01, co, ob + oy * params.out_w + ox + 1u);
     }
     if (oy + 1u < params.out_h) {
-        output_tensor[ob + (oy + 1u) * params.out_w + ox] = epilogue(y10, co);
+        output_tensor[ob + (oy + 1u) * params.out_w + ox] = epilogue(y10, co, ob + (oy + 1u) * params.out_w + ox);
         if (ox + 1u < params.out_w) {
-            output_tensor[ob + (oy + 1u) * params.out_w + ox + 1u] = epilogue(y11, co);
+            output_tensor[ob + (oy + 1u) * params.out_w + ox + 1u] = epilogue(y11, co, ob + (oy + 1u) * params.out_w + ox + 1u);
         }
     }
 }
@@ -446,5 +450,158 @@ fn direct(@builtin(global_invocation_id) global_id: vec3<u32>) {
             }
         }
     }
-    output_tensor[co * (params.out_h * params.out_w) + out_y * params.out_w + out_x] = epilogue(sum, co);
+    let oi = co * (params.out_h * params.out_w) + out_y * params.out_w + out_x;
+    output_tensor[oi] = epilogue(sum, co, oi);
+}
+
+// ---- Winograd F(4x4,3x3) (11/12) ---------------------------------------------
+// Bloco de entrada 6x6 -> saída 4x4; 36 GEMMs (wino_gemm com wid.z = 0..35).
+// 36 multiplicações por 16 saídas (direto: 144; F(2x2): 64) -> 4x menos que
+// o direto, 1,78x menos que o F(2x2). Matrizes de Lavin & Gray (2016).
+// tiles_h/tiles_w = blocos 4x4 da saída. Layout:
+//   U[e][co][ci] em scratch2 (buffer da camada), V[e][ci][P] em scratch,
+//   M[e][co][P] em scratch2 (buffer de trabalho), e = r*6 + c.
+fn wg4_g(x0: f32, x1: f32, x2: f32) -> array<f32, 6> {
+    return array<f32, 6>(
+        0.25 * x0,
+        -(x0 + x1 + x2) / 6.0,
+        -(x0 - x1 + x2) / 6.0,
+        x0 / 24.0 + x1 / 12.0 + x2 / 6.0,
+        x0 / 24.0 - x1 / 12.0 + x2 / 6.0,
+        x2);
+}
+
+fn wg4_bt(x: array<f32, 6>) -> array<f32, 6> {
+    return array<f32, 6>(
+        4.0 * x[0] - 5.0 * x[2] + x[4],
+        -4.0 * x[1] - 4.0 * x[2] + x[3] + x[4],
+        4.0 * x[1] - 4.0 * x[2] - x[3] + x[4],
+        -2.0 * x[1] - x[2] + 2.0 * x[3] + x[4],
+        2.0 * x[1] - x[2] - 2.0 * x[3] + x[4],
+        4.0 * x[1] - 5.0 * x[3] + x[5]);
+}
+
+fn wg4_at(x: array<f32, 6>) -> vec4<f32> {
+    return vec4<f32>(
+        x[0] + x[1] + x[2] + x[3] + x[4],
+        x[1] - x[2] + 2.0 * x[3] - 2.0 * x[4],
+        x[1] + x[2] + 4.0 * x[3] + 4.0 * x[4],
+        x[1] - x[2] + 8.0 * x[3] - 8.0 * x[4] + x[5]);
+}
+
+// U = G g G^T (6x6). Um thread por (co, ci).
+@compute @workgroup_size(256, 1, 1)
+fn wino4_wt(@builtin(global_invocation_id) gid: vec3<u32>,
+            @builtin(num_workgroups) nw: vec3<u32>) {
+    let i = gid.x + gid.y * nw.x * 256u;
+    let cin = params.c_in;
+    let cout = params.c_out;
+    if (i >= cout * cin) {
+        return;
+    }
+    let co = i / cin;
+    let ci = i - co * cin;
+    let base = (co * cin + ci) * 9u;
+    // colunas: t[r][c] = (G g)[r][c]
+    var t: array<array<f32, 3>, 6>;
+    for (var c = 0u; c < 3u; c = c + 1u) {
+        let col = wg4_g(weights_tensor[base + c], weights_tensor[base + 3u + c], weights_tensor[base + 6u + c]);
+        for (var r = 0u; r < 6u; r = r + 1u) {
+            t[r][c] = col[r];
+        }
+    }
+    for (var r = 0u; r < 6u; r = r + 1u) {
+        let u = wg4_g(t[r][0], t[r][1], t[r][2]);
+        for (var c = 0u; c < 6u; c = c + 1u) {
+            scratch2[((r * 6u + c) * cout + co) * cin + ci] = u[c];
+        }
+    }
+}
+
+// V = B^T d B, d = bloco 6x6 da entrada em (4*th - pad, 4*tw - pad). Um thread por (ci, p).
+@compute @workgroup_size(256, 1, 1)
+fn wino4_in(@builtin(global_invocation_id) gid: vec3<u32>,
+            @builtin(num_workgroups) nw: vec3<u32>) {
+    let P = params.tiles_h * params.tiles_w;
+    let i = gid.x + gid.y * nw.x * 256u;
+    if (i >= params.c_in * P) {
+        return;
+    }
+    let ci = i / P;
+    let p = i - ci * P;
+    let th = p / params.tiles_w;
+    let tw = p - th * params.tiles_w;
+    let y0 = i32(th * 4u) - i32(params.padding);
+    let x0 = i32(tw * 4u) - i32(params.padding);
+    let cbase = ci * params.h_in * params.w_in;
+    var d: array<array<f32, 6>, 6>;
+    for (var r = 0u; r < 6u; r = r + 1u) {
+        let y = y0 + i32(r);
+        for (var c = 0u; c < 6u; c = c + 1u) {
+            let x = x0 + i32(c);
+            var v = 0.0;
+            if (y >= 0 && y < i32(params.h_in) && x >= 0 && x < i32(params.w_in)) {
+                v = input_tensor[cbase + u32(y) * params.w_in + u32(x)];
+            }
+            d[r][c] = v;
+        }
+    }
+    // colunas: t = B^T d
+    var t: array<array<f32, 6>, 6>;
+    for (var c = 0u; c < 6u; c = c + 1u) {
+        let col = wg4_bt(array<f32, 6>(d[0][c], d[1][c], d[2][c], d[3][c], d[4][c], d[5][c]));
+        for (var r = 0u; r < 6u; r = r + 1u) {
+            t[r][c] = col[r];
+        }
+    }
+    let cin = params.c_in;
+    for (var r = 0u; r < 6u; r = r + 1u) {
+        let v = wg4_bt(t[r]);
+        for (var c = 0u; c < 6u; c = c + 1u) {
+            scratch[((r * 6u + c) * cin + ci) * P + p] = v[c];
+        }
+    }
+}
+
+// Y = A^T M A -> bloco 4x4 da saída + epílogo. Um thread por (co, p).
+@compute @workgroup_size(256, 1, 1)
+fn wino4_out(@builtin(global_invocation_id) gid: vec3<u32>,
+             @builtin(num_workgroups) nw: vec3<u32>) {
+    let P = params.tiles_h * params.tiles_w;
+    let i = gid.x + gid.y * nw.x * 256u;
+    let cout = params.c_out;
+    if (i >= cout * P) {
+        return;
+    }
+    let co = i / P;
+    let p = i - co * P;
+    // colunas: t = A^T m (4x6)
+    var t: array<array<f32, 6>, 4>;
+    for (var c = 0u; c < 6u; c = c + 1u) {
+        var col: array<f32, 6>;
+        for (var r = 0u; r < 6u; r = r + 1u) {
+            col[r] = scratch2[((r * 6u + c) * cout + co) * P + p];
+        }
+        let o = wg4_at(col);
+        t[0][c] = o.x;
+        t[1][c] = o.y;
+        t[2][c] = o.z;
+        t[3][c] = o.w;
+    }
+    let th = p / params.tiles_w;
+    let tw = p - th * params.tiles_w;
+    let oy = th * 4u;
+    let ox = tw * 4u;
+    let ob = co * params.out_h * params.out_w;
+    for (var r = 0u; r < 4u; r = r + 1u) {
+        if (oy + r >= params.out_h) {
+            break;
+        }
+        let y = wg4_at(t[r]);
+        for (var c = 0u; c < 4u; c = c + 1u) {
+            if (ox + c < params.out_w) {
+                output_tensor[ob + (oy + r) * params.out_w + ox + c] = epilogue(y[c], co, ob + (oy + r) * params.out_w + ox + c);
+            }
+        }
+    }
 }

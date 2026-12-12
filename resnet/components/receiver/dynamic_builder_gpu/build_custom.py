@@ -1380,6 +1380,10 @@ struct ProfAcc {
 thread_local! {
     static PROF_ON: std::cell::Cell<bool> = std::cell::Cell::new(false);
     static LOG_OFF: std::cell::Cell<bool> = std::cell::Cell::new(false);
+    // 11/12: medição leve (arquivo `prof_lite`): só a linha por requisição
+    // (prof_req_<porta>.csv: conexão, leitura, decodificação, fim dos passos,
+    // resposta), sem nada por passo e sem marcas de tempo da GPU.
+    static PROF_LITE: std::cell::Cell<bool> = std::cell::Cell::new(false);
     static PROF_T_CONN: std::cell::Cell<u64> = std::cell::Cell::new(0);
     static PROF_PORT: RefCell<String> = RefCell::new(String::new());
     static PROF_ACC: std::cell::Cell<ProfAcc> = std::cell::Cell::new(ProfAcc::default());
@@ -1401,6 +1405,7 @@ fn prof_on() -> bool {
 fn prof_conn_begin() {
     PROF_ON.with(|c| c.set(std::path::Path::new("prof_on").exists()));
     LOG_OFF.with(|c| c.set(std::path::Path::new("log_off").exists()));
+    PROF_LITE.with(|c| c.set(std::path::Path::new("prof_lite").exists()));
     PROF_T_CONN.with(|c| c.set(prof_now()));
 }
 
@@ -1488,7 +1493,7 @@ fn prof_ts_attach(before: u32, after: u32) {
 }
 
 fn prof_req_push(req: u32, model: u32, t_hdr: u64, t_read: u64, t_dec: u64, bytes_in: u64, t_steps_end: u64, rep: [u64; 4], fin: bool) {
-    if !prof_on() {
+    if !prof_on() && !PROF_LITE.with(|c| c.get()) {
         return;
     }
     let port: u64 = PROF_PORT.with(|p| p.borrow().parse().unwrap_or(0));
@@ -1815,6 +1820,102 @@ for _k, _w, _f, _bn in ((1, "convworld", "conv", False), (23, "convbnworld", "co
                         (24, "convbnreluworld", "convbnrelu", True), (25, "convbnsiluworld", "convbnsilu", True)):
     KERNELS[_k]["rust_match_variants"]["cpu"] = _cpu_w_code(_k, _w, _f, _bn)
 
+# ===== 11/12: fusão 27 convbnsiluadd (Conv(+BN)+SiLU + Add do resíduo, YOLO) =====
+# Duas entradas: a da conv (passo lhs_step) e o resíduo (passo rhs_step), juntadas
+# pelo passo de origem (igual ao Sub/MatMul). Saída = silu(conv*a + b) + resíduo.
+KERNELS[27] = {
+    "name": "convbnsiluadd",
+    "wit_import": "    import planner:convbnsiluaddworld/plan;",
+    "rust_match_variants": {
+        "cpu": """                27 => {
+                    let l = p.lhs_step.unwrap_or_else(|| panic!("Step {}: convbnsiluadd sem params.lhs_step", current_step));
+                    let r = p.rhs_step.unwrap_or_else(|| panic!("Step {}: convbnsiluadd sem params.rhs_step", current_step));
+                    let ready = {
+                        let slots = sub_slots.entry(current_step).or_insert_with(HashMap::new);
+                        slots.insert(origin_step, current_input.clone());
+                        slots.contains_key(&l) && slots.contains_key(&r)
+                    };
+                    if !ready {
+                        continue;
+                    }
+                    let mut slots = sub_slots.remove(&current_step).unwrap();
+                    let x = slots.remove(&l).unwrap();
+                    let resv = slots.remove(&r).unwrap();
+                    thread_local! {
+                        static CARREGADOS_27: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_27.with(|c| !c.borrow().contains(&wid)) {
+                        let weights = load_weights_file_cached(&p.weight_path);
+                        let bias = load_weights_file_cached(&p.bias_path);
+                        let scale = load_weights_file_cached(&p.scale_path);
+                        let beta  = load_weights_file_cached(&p.beta_path);
+                        let mean  = load_weights_file_cached(&p.mean_path);
+                        let var   = load_weights_file_cached(&p.var_path);
+                        bindings::planner::convbnsiluaddworld::plan::load_weights(&wid, p.epsilon, weights.as_slice(), bias.as_slice(), scale.as_slice(), beta.as_slice(), mean.as_slice(), var.as_slice());
+                        CARREGADOS_27.with(|c| { c.borrow_mut().insert(wid.clone()); });
+                    }
+                    let conv_groups = if p.groups == 0 { 1 } else { p.groups };
+                    let data = bindings::planner::convbnsiluaddworld::plan::Data {
+                        input: x,
+                        output: Vec::new(),
+                        reply_to: reply_to.clone(),
+                        current_kernel: current_step,
+                        request: request_id,
+                        kernels: vec![],
+                        from_step: origin_step,
+                    model_id: input_img.model_id,
+                    };
+                    prof_call_t0();
+                    let res = bindings::planner::convbnsiluaddworld::plan::convbnsiluadd_w(
+                        &wid, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, conv_groups, &data, &resv,
+                    );
+                    prof_call_end(&res.kernels, res.input.len(), res.output.len());
+                    computed_output = res.output;
+                },""",
+        "gpu": """                27 => {
+                    unreachable!("tipo 27 na GPU vai pela via residente")
+                },""",
+    },
+    "variants": {
+        "cpu": {
+            "wkg_override": '"planner:convbnsiluaddworld" = { path = "../../../kernel/convbnsiluadd/" }',
+            "wasm_path": "../../../kernel/convbnsiluadd/convbnsiluaddworld_component.wasm",
+        },
+        "gpu": {
+            "wkg_override": '"planner:convbnsiluaddworld" = { path = "../../../kernel/convbnsiluadd_gpu/wit" }',
+            "wasm_path": "../../../kernel/convbnsiluadd_gpu/target/wasm32-wasip2/release/convbnsiluadd_gpu.wasm",
+        },
+    },
+}
+LANE_CODE[27] = """                27 => {
+                    let l = p.lhs_step.unwrap_or_else(|| panic!("Step {}: convbnsiluadd sem params.lhs_step", current_step));
+                    let r = p.rhs_step.unwrap_or_else(|| panic!("Step {}: convbnsiluadd sem params.rhs_step", current_step));
+                    match gpu_join_pair(request_id, current_step, origin_step, &inp, l, r) {
+                        None => None,
+                        Some((x, res)) => {
+                            let wkey = p.weight_path.clone();
+                            let wtag = format!("27:{}", wkey);
+                            if !GPU_W_LOADED.with(|w| w.borrow().contains(&wtag)) {
+                                let weights = load_weights_file_cached(&p.weight_path);
+                                let bias = load_weights_file_cached(&p.bias_path);
+                                let sc = load_weights_file_cached(&p.scale_path);
+                                let be = load_weights_file_cached(&p.beta_path);
+                                let me = load_weights_file_cached(&p.mean_path);
+                                let va = load_weights_file_cached(&p.var_path);
+                                bindings::planner::convbnsiluaddworld::plan::convbnsiluadd_load_weights(&dev, &wkey, p.epsilon, weights.as_slice(), bias.as_slice(), sc.as_slice(), be.as_slice(), me.as_slice(), va.as_slice());
+                                GPU_W_LOADED.with(|w| w.borrow_mut().insert(wtag));
+                            }
+                            let g = if p.groups == 0 { 1 } else { p.groups };
+                            let oh = ((p.h_in + 2 * p.padding - p.kh) / p.stride) + 1;
+                            let ow = ((p.w_in + 2 * p.padding - p.kw) / p.stride) + 1;
+                            let b = bindings::planner::convbnsiluaddworld::plan::convbnsiluadd_r(&dev, &wkey, p.cout, p.cin, p.h_in, p.w_in, p.kh, p.kw, p.stride, p.padding, g, &x.buf, &res.buf);
+                            Some(GpuT { buf: Rc::new(b), len: (p.cout * oh * ow) as usize })
+                        }
+                    }
+                }"""
+
 
 def generate_lib_rs(active_kernel_ids, variant_map):
     # active_kernel_ids também define LOCAL_KERNELS, usado só para rotular
@@ -1851,7 +1952,7 @@ def generate_lib_rs(active_kernel_ids, variant_map):
     lane_block = (GPU_LANE_BLOCK.replace("@@LANE_ARMS@@", lane_arms)) if lane_ids else ""
     # 08/12: perfil da placa -> todos os kernels GPU deste grupo
     _gpu_mods = {1: "convworld", 2: "bnworld", 4: "maxpoolworld", 6: "gapworld", 8: "gemmworld",
-                 23: "convbnworld", 24: "convbnreluworld", 25: "convbnsiluworld"}
+                 23: "convbnworld", 24: "convbnreluworld", 25: "convbnsiluworld", 27: "convbnsiluaddworld"}
     _calls = [f"    bindings::planner::{_gpu_mods[k]}::plan::set_device_profile(&perfil);\n"
               for k in sorted(_gpu_mods) if k in active_kernel_ids and variant_map.get(k) == "gpu"]
     if 100 in _lane_extras:
@@ -1863,7 +1964,7 @@ def generate_lib_rs(active_kernel_ids, variant_map):
     gemm_gpu_state = ""
     # 09/11 (4a): conjunto de (tipo:weight-id) já enviados aos kernels GPU de
     # Conv/BN/ConvBN/ConvBNReLU neste processo (o gemm tem o seu próprio).
-    if any(variant_map.get(k) == "gpu" for k in (1, 2, 8, 23, 24, 25) if k in active_kernel_ids):
+    if any(variant_map.get(k) == "gpu" for k in (1, 2, 8, 23, 24, 25, 27) if k in active_kernel_ids):
         gemm_gpu_state += (
             "thread_local! {\n"
             "    static GPU_W_LOADED: RefCell<std::collections::HashSet<String>> = RefCell::new(std::collections::HashSet::new());\n"
@@ -2513,12 +2614,17 @@ fn handle_client(
     pending_joins: &mut HashMap<u32, JoinState>,
 ) -> std::io::Result<()> {{
     let _log_guard = LogFlushGuard;
-    prof_conn_begin(); // 07/12
-    let fresh_routing = reload_routing();
-    let routing: &RoutingTable = fresh_routing.as_deref().unwrap_or(routing);
     let mut len_buf = [0u8; 4];
 
+    // 11/12 (T2): conexão persistente com a caixa de entrada do sys. Vários
+    // quadros por conexão: cada quadro é confirmado com 1 byte (0x06) logo
+    // depois de lido (antes: o grupo fechava a conexão = ack, e cada quadro
+    // pedia connect + accept novos). Quem manda um quadro só e fecha continua
+    // funcionando (EOF encerra a conexão).
     loop {{
+        prof_conn_begin(); // 07/12 (11/12: por quadro; t_conn = início da espera pelo quadro)
+        let fresh_routing = reload_routing();
+        let routing: &RoutingTable = fresh_routing.as_deref().unwrap_or(routing);
         let start_receive = Instant::now();
         if let Err(e) = stream.read_exact(&mut len_buf) {{
             if e.kind() == std::io::ErrorKind::UnexpectedEof {{
@@ -2533,7 +2639,9 @@ fn handle_client(
 
         let mut buffer = vec![0u8; len];
         stream.read_exact(&mut buffer)?;
-        let _ = stream.shutdown(Shutdown::Both);
+        // 11/12 (T2): ack de 1 byte; a conexão fica aberta para o próximo quadro.
+        let _ = stream.write_all(&[0x06u8]);
+        let _ = stream.flush();
         let net_in_us = start_receive.elapsed().as_micros() as u64; // [T]
         let prof_t_read = prof_now(); // 07/12
         let prof_bytes_in = (len + 4) as u64;
@@ -2817,7 +2925,8 @@ fn handle_client(
         }}
 
         prof_req_push(request_id, input_img.model_id, prof_t_hdr, prof_t_read, prof_t_dec, prof_bytes_in, prof_t_steps_end, prof_rep, reached_final); // 07/12
-        break;
+        // 11/12 (T2): grava o log deste quadro agora (antes: ao fechar a conexão).
+        flush_logs();
     }}
 
     vprintln!("Conexão finalizada com o cliente.");

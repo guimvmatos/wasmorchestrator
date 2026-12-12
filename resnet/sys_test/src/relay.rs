@@ -165,24 +165,56 @@ fn read_frame(s: &mut TcpStream, pending: &AtomicUsize) -> io::Result<(Vec<u8>, 
     Ok((msg, t_first))
 }
 
-/// Entrega um quadro ao grupo e espera o ack dele (o grupo fecha a conexão
-/// depois de ler tudo), igual a como os grupos fazem entre si.
-fn deliver(inner_addr: &str, msg: &[u8]) -> io::Result<(u64, u64)> {
-    let mut s = TcpStream::connect(inner_addr)?;
-    let t_conn = prof::now_us(); // 07/12
-    s.write_all(msg)?;
-    s.flush()?;
-    let t_written = prof::now_us();
-    let mut ack = [0u8; 64];
-    loop {
-        match s.read(&mut ack) {
-            Ok(0) => break,
-            Ok(_) => continue,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(_) => break, // reset depois do shutdown do grupo também conta como entregue
+/// Entrega um quadro ao grupo e espera o ack dele.
+/// 11/12 (T2): conexão persistente com o grupo. O grupo responde 1 byte
+/// (0x06) por quadro e deixa a conexão aberta; a próxima entrega reaproveita
+/// a mesma conexão (sem connect + accept por quadro). Compatível com grupo
+/// antigo (fecha a conexão = ack): numa conexão NOVA, EOF conta como entregue
+/// e a conexão é descartada. Numa conexão REAPROVEITADA, EOF/erro antes do
+/// ack = não entregue (grupo reiniciou?) -> erro, e a tentativa seguinte
+/// abre conexão nova.
+fn deliver(conn: &mut Option<TcpStream>, inner_addr: &str, msg: &[u8]) -> io::Result<(u64, u64)> {
+    let reused = conn.is_some();
+    if conn.is_none() {
+        let s = TcpStream::connect(inner_addr)?;
+        let _ = s.set_nodelay(true);
+        *conn = Some(s);
+    }
+    let t_conn = prof::now_us(); // 07/12 (11/12: com conexão reaproveitada, = início do envio)
+    let s = conn.as_mut().unwrap();
+    let res: io::Result<(u64, bool)> = (|| {
+        s.write_all(msg)?;
+        s.flush()?;
+        let t_written = prof::now_us();
+        let mut ack = [0u8; 1];
+        loop {
+            match s.read(&mut ack) {
+                Ok(0) => return Ok((t_written, true)),  // fechou (grupo antigo)
+                Ok(_) => return Ok((t_written, false)), // ack de 1 byte (grupo novo)
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            }
+        }
+    })();
+    match res {
+        Ok((t_written, closed)) => {
+            if closed {
+                *conn = None;
+                if reused {
+                    return Err(io::Error::new(io::ErrorKind::ConnectionReset, "grupo fechou a conexão reaproveitada antes do ack"));
+                }
+            }
+            Ok((t_conn, t_written))
+        }
+        Err(e) => {
+            *conn = None;
+            // conexão nova + reset depois de ler = comportamento antigo (shutdown do grupo): entregue
+            if !reused && e.kind() == io::ErrorKind::ConnectionReset {
+                return Ok((t_conn, prof::now_us()));
+            }
+            Err(e)
         }
     }
-    Ok((t_conn, t_written))
 }
 
 impl Relay {
@@ -201,11 +233,12 @@ impl Relay {
             let pending = pending.clone();
             let label = label.clone();
             std::thread::spawn(move || {
+                let mut conn: Option<TcpStream> = None; // 11/12 (T2): conexão persistente com o grupo
                 for (msg, tq) in rx {
                     let t_deq = prof::now_us(); // 07/12
                     let mut tries = 0u32;
                     loop {
-                        match deliver(&inner_addr, &msg) {
+                        match deliver(&mut conn, &inner_addr, &msg) {
                             Ok((t_conn, t_written)) => {
                                 let t_acked = prof::now_us();
                                 if prof::on() {
