@@ -232,7 +232,7 @@ fn par_n() -> usize {
 
 // ---- perfil da CPU (09/12): mesmo espírito do perfis_gpu.json -------------
 const PERFIL_CPU: &str = "perfis_cpu.tsv";
-const PERFIL_CPU_VERSAO: u64 = 2; // 10/12: calibra com os pesos guardados (weight-id)
+const PERFIL_CPU_VERSAO: u64 = 3; // 13/12: trabalhadores fixos em núcleos + fatias por velocidade
 /// "Um passo antes do limite": o menor N cujo tempo fica a até isso do melhor.
 const PERFIL_FOLGA: f64 = 1.05;
 
@@ -311,6 +311,132 @@ fn calibrar(cpu: &str) -> Result<usize> {
     perfil_gravar(cpu, n, &tempos);
     eprintln!("[PAR] escolhido N={} (melhor {:.2} ms; folga {:.0}%) em {} ms; gravado em {}", n, melhor, (PERFIL_FOLGA - 1.0) * 100.0, t0.elapsed().as_millis(), PERFIL_CPU);
     Ok(n)
+}
+
+// ===== 13/12f: núcleos diferentes (CPU híbrida) ===============================
+// (1) Cada trabalhador fica preso a um núcleo lógico, na ordem: maior frequência
+//     máxima primeiro, um fio por núcleo físico antes dos irmãos de SMT. Assim os
+//     N primeiros trabalhadores são os N núcleos mais rápidos e o sistema não os
+//     troca de lugar. WASMORCH_PAR_PIN=0 desliga.
+// (2) A velocidade de cada trabalhador é medida no início (mesma conv em cada um,
+//     sozinho) e as fatias (linhas ou canais) passam a ser proporcionais a ela.
+//     WASMORCH_PAR_PESO=0 volta às fatias iguais.
+// Só agendamento e tamanho de fatia: a conta continua toda nos kernels .wasm.
+fn ler_num(p: &str) -> Option<u64> {
+    std::fs::read_to_string(p).ok()?.trim().split(|c: char| c == ',' || c == '-').next()?.trim().parse().ok()
+}
+fn ordem_nucleos() -> Vec<usize> {
+    let n = logicos();
+    let mut v: Vec<(u64, bool, usize)> = (0..n)
+        .map(|i| {
+            let f = ler_num(&format!("/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq", i)).unwrap_or(0);
+            let prim = ler_num(&format!("/sys/devices/system/cpu/cpu{}/topology/thread_siblings_list", i)).map(|p| p as usize == i).unwrap_or(true);
+            (f, prim, i)
+        })
+        .collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)).then(a.2.cmp(&b.2)));
+    v.into_iter().map(|x| x.2).collect()
+}
+static ORDEM: OnceLock<Vec<usize>> = OnceLock::new();
+fn pin_ligado() -> bool {
+    std::env::var("WASMORCH_PAR_PIN").map(|v| v != "0").unwrap_or(true)
+}
+#[cfg(target_os = "linux")]
+fn fixar_nucleo(id: usize) {
+    extern "C" {
+        fn sched_setaffinity(pid: i32, size: usize, mask: *const u64) -> i32;
+    }
+    if !pin_ligado() {
+        return;
+    }
+    let ordem = ORDEM.get_or_init(ordem_nucleos);
+    let Some(&cpu) = ordem.get(id) else { return };
+    let mut mask = [0u64; 16];
+    if cpu >= 1024 {
+        return;
+    }
+    mask[cpu / 64] |= 1u64 << (cpu % 64);
+    let r = unsafe { sched_setaffinity(0, std::mem::size_of_val(&mask), mask.as_ptr()) };
+    if r != 0 {
+        eprintln!("[PAR] trabalhador {} não conseguiu se fixar no núcleo {}", id, cpu);
+    }
+}
+#[cfg(not(target_os = "linux"))]
+fn fixar_nucleo(_id: usize) {}
+
+/// Velocidade relativa de cada trabalhador (1,0 = o mais rápido).
+static PESOS: OnceLock<Vec<f64>> = OnceLock::new();
+fn pesos() -> &'static Vec<f64> {
+    PESOS.get_or_init(|| {
+        let n = logicos();
+        if std::env::var("WASMORCH_PAR_PESO").map(|v| v == "0").unwrap_or(false) {
+            eprintln!("[PAR] fatias iguais (WASMORCH_PAR_PESO=0)");
+            return vec![1.0; n];
+        }
+        match medir_velocidades() {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[PAR] medição dos núcleos falhou ({:#}); fatias iguais", e);
+                vec![1.0; n]
+            }
+        }
+    })
+}
+fn medir_velocidades() -> Result<Vec<f64>> {
+    let pool = pool();
+    let (c, hw) = (64u32, 28u32);
+    let k = (c * 9) as usize;
+    let w: Arc<Vec<f32>> = Arc::new((0..(c as usize * k)).map(|i| ((i % 97) as f32 - 48.0) * 1e-3).collect());
+    let x: Arc<Vec<f32>> = Arc::new((0..(c * hw * hw) as usize).map(|i| ((i % 89) as f32 - 44.0) * 1e-2).collect());
+    let mut t = Vec::new();
+    let t0 = std::time::Instant::now();
+    for wi in 0..pool.tx.len() {
+        let mut am = Vec::new();
+        for rep in 0..5 {
+            let (rtx, rrx) = mpsc::channel();
+            let job = Job {
+                kind: Kind::Conv, p: [c, c, hw, hw, 3, 3, 1, 1, 1], eps: 0.0, weights: Arc::clone(&w), w_rng: (0, c as usize * k),
+                bias: Vec::new(), bn: [vec![], vec![], vec![], vec![]], input: Arc::clone(&x), in_off: 0, in_len: x.len(),
+                out_len: (c * hw * hw) as usize, reply: rtx, idx: 0, wkey: Some("veloc#".to_string()), res: None, px: None, extra: None,
+            };
+            let ti = std::time::Instant::now();
+            pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
+            let (_, r, _, _) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+            r?;
+            if rep > 0 {
+                am.push(ti.elapsed().as_secs_f64());
+            }
+        }
+        am.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        t.push(am[am.len() / 2]);
+    }
+    let melhor = t.iter().cloned().fold(f64::INFINITY, f64::min);
+    let v: Vec<f64> = t.iter().map(|x| melhor / x).collect();
+    let ordem = ORDEM.get_or_init(ordem_nucleos);
+    let txt: Vec<String> = v.iter().enumerate().map(|(i, x)| format!("{}{}:{:.2}", if pin_ligado() { "cpu" } else { "t" }, if pin_ligado() { ordem.get(i).copied().unwrap_or(i) } else { i }, x)).collect();
+    eprintln!("[PAR] velocidade por trabalhador ({} ms): {}", t0.elapsed().as_millis(), txt.join(" "));
+    Ok(v)
+}
+/// Reparte `total` unidades entre os `nw` primeiros trabalhadores, proporcional
+/// à velocidade de cada um (cada um recebe pelo menos 1 se houver unidades).
+fn cortes(total: usize, nw: usize) -> Vec<(usize, usize)> {
+    let p = pesos();
+    let ws: Vec<f64> = (0..nw).map(|i| p.get(i).copied().unwrap_or(1.0).max(0.05)).collect();
+    let soma: f64 = ws.iter().sum();
+    let mut out = Vec::with_capacity(nw);
+    let mut acc = 0.0;
+    let mut a = 0usize;
+    for (i, w) in ws.iter().enumerate() {
+        acc += w;
+        let mut b = if i + 1 == nw { total } else { ((acc / soma) * total as f64).round() as usize };
+        b = b.clamp(a.min(total), total);
+        if b == a && a < total && total - a > nw - 1 - i {
+            b = a + 1;
+        }
+        out.push((a, b));
+        a = b;
+    }
+    out
 }
 
 fn kdir() -> String {
@@ -509,6 +635,7 @@ fn pool() -> &'static Pool {
             std::thread::Builder::new()
                 .name(format!("par-conv-{}", id))
                 .spawn(move || {
+                    fixar_nucleo(id);
                     if let Err(e) = worker_loop(id, r) {
                         eprintln!("[PAR] trabalhador {} parou: {:#}", id, e);
                     }
@@ -553,13 +680,12 @@ fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: 
     if nw > 1 && g == 1 && painel && oh as usize >= 2 * nw && split_pixel() {
         return run_layer_px(kind, p, eps, weights, bias, bn, input, nw, wid, res, (rtx, rrx), prof, t_ini, oh as usize, ow as usize, k, macs);
     }
-    let per = (nunits + nw - 1) / nw;
+    let cs = cortes(nunits, nw);
     let mut parts = 0usize;
     for wi in 0..nw {
-        let u0 = wi * per;
-        let u1 = ((wi + 1) * per).min(nunits);
+        let (u0, u1) = cs[wi];
         if u0 >= u1 {
-            break;
+            continue;
         }
         let c0 = (u0 * unit).min(co as usize);
         let c1 = (u1 * unit).min(co as usize);
@@ -582,7 +708,7 @@ fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: 
             in_len,
             out_len: (c1 - c0) * npix,
             reply: rtx.clone(),
-            idx: wi,
+            idx: parts,
             wkey: wid.map(|w| format!("{}#{}-{}#{}", w, c0, c1, pg)),
             res: res.as_ref().map(|r| (Arc::clone(r), c0 * npix, c1 * npix)),
             px: None,
@@ -909,13 +1035,12 @@ fn run_layer_px(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias:
     let pool = pool();
     let [co, ci, h, w, kh, kw, s, pd, _] = p;
     let (co_u, s_u, pd_u, kh_u) = (co as usize, s as usize, pd as usize, kh as usize);
-    let per = oh.div_ceil(nw);
+    let cs = cortes(oh, nw);
     let mut faixas = Vec::new();
     for wi in 0..nw {
-        let r0 = wi * per;
-        let r1 = ((wi + 1) * per).min(oh);
+        let (r0, r1) = cs[wi];
         if r0 >= r1 {
-            break;
+            continue;
         }
         let nr = r1 - r0;
         let x = Px { ci: ci as usize, h: h as usize, w: w as usize, pad: pd_u, iy0: (r0 * s_u) as i64 - pd_u as i64,
@@ -933,7 +1058,7 @@ fn run_layer_px(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias:
             in_len: 0,
             out_len: co_u * nr * ow,
             reply: rtx.clone(),
-            idx: wi,
+            idx: faixas.len(),
             wkey: wid.map(|w| format!("{}#px", w)),
             res: res.as_ref().map(|r| (Arc::clone(r), 0, 0)),
             px: Some(x),
