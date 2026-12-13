@@ -9,8 +9,10 @@ world host {
     import planner:convbnworld/plan;
     import planner:convbnreluworld/plan;
     import planner:convbnsiluworld/plan;
+    import planner:convbnsiluaddworld/plan; // 13/12: tipo 27 (conv+BN+SiLU+soma do resíduo)
 }
 world w-conv { export planner:convworld/plan; }
 world w-convbn { export planner:convbnworld/plan; }
 world w-convbnrelu { export planner:convbnreluworld/plan; }
 world w-convbnsilu { export planner:convbnsiluworld/plan; }
+world w-convbnsiluadd { export planner:convbnsiluaddworld/plan; }

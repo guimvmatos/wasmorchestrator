@@ -3080,8 +3080,9 @@ def main():
     # runtime as implementa repartindo cada camada entre N cópias isoladas do
     # mesmo kernel, uma por thread (wasi-gfx-runtime/examples/runtime/src/par_conv.rs).
     if os.environ.get("WASMORCH_PAR_CONV") == "1":
-        _par = [k for (k, _, _, v) in plug_list if k in (1, 23, 24, 25) and v == "cpu"]
-        plug_list = [x for x in plug_list if not (x[0] in (1, 23, 24, 25) and x[3] == "cpu")]
+        # 13/12: + 27 (conv+BN+SiLU+soma do resíduo), também repartida pelo runtime
+        _par = [k for (k, _, _, v) in plug_list if k in (1, 23, 24, 25, 27) and v == "cpu"]
+        plug_list = [x for x in plug_list if not (x[0] in (1, 23, 24, 25, 27) and x[3] == "cpu")]
         if _par:
             print(f"[*] WASMORCH_PAR_CONV=1: conv de CPU {_par} fica no runtime (paralela), fora da composição")
 

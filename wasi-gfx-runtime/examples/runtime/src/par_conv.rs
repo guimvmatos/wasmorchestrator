@@ -49,6 +49,12 @@ mod w_convbnrelu {
 mod w_convbnsilu {
     wasmtime::component::bindgen!({ path: "wit_par", world: "w-convbnsilu" });
 }
+// 13/12: tipo 27 (conv+BN+SiLU+soma do resíduo) também em paralelo. Cada
+// trabalhador recebe a sua fatia de canais da entrada do resíduo (blocos
+// contíguos no layout [c][h][w]) e a soma é feita DENTRO do kernel (.wasm).
+mod w_convbnsiluadd {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-convbnsiluadd" });
+}
 
 /// Abaixo disso (multiplica-somas da camada) não divide: um trabalhador só.
 const PAR_MIN_MACS: u64 = 4_000_000;
@@ -59,6 +65,7 @@ enum Kind {
     ConvBn,
     ConvBnRelu,
     ConvBnSilu,
+    ConvBnSiluAdd,
 }
 
 /// Uma fatia de camada para um trabalhador.
@@ -74,12 +81,61 @@ struct Job {
     in_off: usize,
     in_len: usize,
     out_len: usize,
-    reply: mpsc::Sender<(usize, Result<Vec<f32>>)>,
+    // 13/12: + tempos do trabalhador (µs): cópia da entrada, chamada do kernel
+    reply: mpsc::Sender<(usize, Result<Vec<f32>>, u64, u64)>,
     idx: usize,
     // 10/12: Some(chave) = caminho com pesos guardados no trabalhador: na 1ª vez
     // o trabalhador chama load-weights(chave, sua fatia) no kernel; depois só
     // <kernel>-w(chave, entrada). Os pesos não atravessam mais a cada chamada.
     wkey: Option<String>,
+    // 13/12: resíduo (tipo 27): tensor inteiro compartilhado + fatia deste trabalhador
+    res: Option<(Arc<Vec<f32>>, usize, usize)>,
+    // 13/12: divisão por pixels (faixa de linhas de saída). O trabalhador monta a
+    // SUA entrada (linhas necessárias + borda de zeros explícita) a partir do
+    // tensor inteiro, e o kernel roda com padding 0 só na sua faixa: o painel
+    // im2col deixa de ser montado inteiro por todos os trabalhadores.
+    px: Option<Px>,
+}
+
+#[derive(Clone, Copy)]
+struct Px {
+    ci: usize,
+    h: usize,
+    w: usize,
+    pad: usize,
+    iy0: i64,     // 1ª linha de entrada (pode ser negativa: borda)
+    rows: usize,  // linhas de entrada da faixa (com borda)
+    r0: usize,    // 1ª linha de saída da faixa
+    nr: usize,    // linhas de saída da faixa
+    oh: usize,
+    ow: usize,
+}
+
+/// Entrada da faixa: [ci][rows][w + 2*pad], zeros fora da imagem.
+fn px_input(full: &[f32], x: &Px) -> Vec<f32> {
+    let wp = x.w + 2 * x.pad;
+    let mut v = vec![0.0f32; x.ci * x.rows * wp];
+    for c in 0..x.ci {
+        for r in 0..x.rows {
+            let iy = x.iy0 + r as i64;
+            if iy >= 0 && (iy as usize) < x.h {
+                let src = c * x.h * x.w + iy as usize * x.w;
+                let dst = c * x.rows * wp + r * wp + x.pad;
+                v[dst..dst + x.w].copy_from_slice(&full[src..src + x.w]);
+            }
+        }
+    }
+    v
+}
+
+/// Resíduo da faixa: [co][nr][ow] tirado de [co][oh][ow].
+fn px_res(full: &[f32], co: usize, x: &Px) -> Vec<f32> {
+    let mut v = Vec::with_capacity(co * x.nr * x.ow);
+    for c in 0..co {
+        let a = c * x.oh * x.ow + x.r0 * x.ow;
+        v.extend_from_slice(&full[a..a + x.nr * x.ow]);
+    }
+    v
 }
 
 struct WState {
@@ -196,7 +252,7 @@ fn calibrar(cpu: &str) -> Result<usize> {
                 // 10/12: mesmo caminho das camadas reais (pesos guardados no
                 // trabalhador; a 1ª repetição, descartada, faz o load-weights)
                 let id = format!("calib:{}x{}", c, hw);
-                run_layer_n(Kind::Conv, [*c, *c, *hw, *hw, 3, 3, 1, 1, 1], 0.0, Arc::clone(w), Vec::new(), [vec![], vec![], vec![], vec![]], Arc::new(x.clone()), n, Some(&id))?;
+                run_layer_n(Kind::Conv, [*c, *c, *hw, *hw, 3, 3, 1, 1, 1], 0.0, Arc::clone(w), Vec::new(), [vec![], vec![], vec![], vec![]], Arc::new(x.clone()), n, Some(&id), None)?;
             }
             if rep > 0 {
                 amostras.push(t.elapsed().as_secs_f64() * 1e3);
@@ -232,6 +288,7 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
     let c23 = w_convbn::WConvbn::instantiate(&mut store, &load("convbn/convbnworld_component.wasm")?, &linker)?;
     let c24 = w_convbnrelu::WConvbnrelu::instantiate(&mut store, &load("convbnrelu/convbnreluworld_component.wasm")?, &linker)?;
     let c25 = w_convbnsilu::WConvbnsilu::instantiate(&mut store, &load("convbnsilu/convbnsiluworld_component.wasm")?, &linker)?;
+    let c27 = w_convbnsiluadd::WConvbnsiluadd::instantiate(&mut store, &load("convbnsiluadd/convbnsiluaddworld_component.wasm")?, &linker)?;
     if id == 0 {
         eprintln!("[PAR] trabalhadores prontos (kernels de {})", d);
     }
@@ -239,7 +296,11 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
     while let Ok(j) = rx.recv() {
         let [co, ci, h, w, kh, kw, s, pd, g] = j.p;
         if let Some(key) = j.wkey.as_deref() {
-            let input = j.input[j.in_off..j.in_off + j.in_len].to_vec();
+            let tc0 = std::time::Instant::now();
+            let input = match &j.px { Some(x) => px_input(&j.input, x), None => j.input[j.in_off..j.in_off + j.in_len].to_vec() };
+            let res_px: Option<Vec<f32>> = match (&j.px, &j.res) { (Some(x), Some((rv, _, _))) => Some(px_res(rv, co as usize, x)), _ => None };
+            let copy_us = tc0.elapsed().as_micros() as u64;
+            let tk0 = std::time::Instant::now();
             let wsl = &j.weights[j.w_rng.0..j.w_rng.1];
             let novo = !carregados.contains(key);
             let [sc, be, me, va] = &j.bn;
@@ -266,16 +327,27 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
                         if novo { k.call_load_weights(&mut store, key, j.eps, wsl, &j.bias, sc, be, me, va)?; }
                         k.call_convbnsilu_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_convbnsilu, convbnsiluworld))?.output
                     }
+                    Kind::ConvBnSiluAdd => {
+                        let k = c27.planner_convbnsiluaddworld_plan();
+                        if novo { k.call_load_weights(&mut store, key, j.eps, wsl, &j.bias, sc, be, me, va)?; }
+                        let (rv, r0, r1) = j.res.as_ref().ok_or_else(|| anyhow!("[PAR] tipo 27 sem resíduo"))?;
+                        let rs: &[f32] = match &res_px { Some(v) => v.as_slice(), None => &rv[*r0..*r1] };
+                        k.call_convbnsiluadd_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_convbnsiluadd, convbnsiluaddworld), rs)?.output
+                    }
                 })
             })();
             if r.is_ok() && novo {
                 carregados.insert(key.to_string());
             }
-            let _ = j.reply.send((j.idx, r));
+            let call_us = tk0.elapsed().as_micros() as u64;
+            let _ = j.reply.send((j.idx, r, copy_us, call_us));
             continue;
         }
-        let input = j.input[j.in_off..j.in_off + j.in_len].to_vec();
+        let tc0 = std::time::Instant::now();
+        let input = match &j.px { Some(x) => px_input(&j.input, x), None => j.input[j.in_off..j.in_off + j.in_len].to_vec() };
         let output = vec![0.0f32; j.out_len];
+        let copy_us = tc0.elapsed().as_micros() as u64;
+        let tk0 = std::time::Instant::now();
         let [sc, be, me, va] = j.bn;
         let r: Result<Vec<f32>> = (|| -> Result<Vec<f32>> {
             Ok(match j.kind {
@@ -299,9 +371,12 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
                     let img = Data { input, output, reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
                     c25.planner_convbnsiluworld_plan().call_convbnsilu(&mut store, co, ci, h, w, kh, kw, s, pd, g, j.eps, &j.weights[j.w_rng.0..j.w_rng.1], &j.bias, &sc, &be, &me, &va, &img)?.output
                 }
+                // o tipo 27 só existe com pesos guardados (weight-id)
+                Kind::ConvBnSiluAdd => return Err(anyhow!("[PAR] tipo 27 sem weight-id")),
             })
         })();
-        let _ = j.reply.send((j.idx, r));
+        let call_us = tk0.elapsed().as_micros() as u64;
+        let _ = j.reply.send((j.idx, r, copy_us, call_us));
     }
     Ok(())
 }
@@ -330,12 +405,15 @@ fn pool() -> &'static Pool {
 /// Reparte uma camada, espera as fatias e concatena (ordem dos canais).
 #[allow(clippy::too_many_arguments)]
 fn run_layer(kind: Kind, p: [u32; 9], eps: f32, weights: Vec<f32>, bias: Vec<f32>, bn: [Vec<f32>; 4], input: Vec<f32>) -> Result<Vec<f32>> {
-    run_layer_n(kind, p, eps, Arc::new(weights), bias, bn, Arc::new(input), par_n(), None)
+    run_layer_n(kind, p, eps, Arc::new(weights), bias, bn, Arc::new(input), par_n(), None, None)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: Vec<f32>, bn: [Vec<f32>; 4], input: Arc<Vec<f32>>, nmax: usize, wid: Option<&str>) -> Result<Vec<f32>> {
+fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: Vec<f32>, bn: [Vec<f32>; 4], input: Arc<Vec<f32>>, nmax: usize, wid: Option<&str>, res: Option<Arc<Vec<f32>>>) -> Result<Vec<f32>> {
     let pool = pool();
+    // 13/12: medição interna (só com o arquivo prof_on na pasta do sys)
+    let prof = std::path::Path::new("prof_on").exists();
+    let t_ini = std::time::Instant::now();
     let [co, ci, h, w, kh, kw, s, pd, g0] = p;
     let g = g0.max(1);
     let oh = (h + 2 * pd - kh) / s + 1;
@@ -350,6 +428,13 @@ fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: 
     let (unit, nunits) = if g == 1 { (4usize, (co as usize + 3) / 4) } else { (cout_pg, g as usize) };
     let nw = if macs < PAR_MIN_MACS { 1 } else { nmax.min(pool.tx.len()).min(nunits).max(1) };
     let (rtx, rrx) = mpsc::channel();
+    // 13/12: por pixels quando a camada monta painel im2col (k>1, stride>1 ou
+    // padding) e tem linhas de saída para todos; senão, por canais (como antes).
+    // WASMORCH_PAR_SPLIT=canal força o modo antigo (comparação).
+    let painel = !(kh == 1 && kw == 1 && s == 1 && pd == 0);
+    if nw > 1 && g == 1 && painel && oh as usize >= 2 * nw && split_pixel() {
+        return run_layer_px(kind, p, eps, weights, bias, bn, input, nw, wid, res, (rtx, rrx), prof, t_ini, oh as usize, ow as usize, k, macs);
+    }
     let per = (nunits + nw - 1) / nw;
     let mut parts = 0usize;
     for wi in 0..nw {
@@ -381,21 +466,140 @@ fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: 
             reply: rtx.clone(),
             idx: wi,
             wkey: wid.map(|w| format!("{}#{}-{}#{}", w, c0, c1, pg)),
+            res: res.as_ref().map(|r| (Arc::clone(r), c0 * npix, c1 * npix)),
+            px: None,
         };
         pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
         parts += 1;
     }
     drop(rtx);
+    let t_disp = t_ini.elapsed().as_micros() as u64;
+    let mut wt: Vec<(u64, u64, u64)> = Vec::new(); // (cópia, chamada, chegada desde o início)
     let mut outs: Vec<Option<Vec<f32>>> = (0..parts).map(|_| None).collect();
     for _ in 0..parts {
-        let (i, r) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+        let (i, r, cu, ku) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+        if prof {
+            wt.push((cu, ku, t_ini.elapsed().as_micros() as u64));
+        }
         outs[i] = Some(r?);
     }
+    let t_wait = t_ini.elapsed().as_micros() as u64;
     let mut out = Vec::with_capacity(co as usize * npix);
     for o in outs.into_iter() {
         out.extend_from_slice(&o.unwrap());
     }
+    if prof {
+        prof_par(kind, p, npix, macs, parts, t_disp, t_wait, t_ini.elapsed().as_micros() as u64, &wt, "canal");
+    }
     Ok(out)
+}
+
+static SPLIT_PIXEL: OnceLock<bool> = OnceLock::new();
+fn split_pixel() -> bool {
+    *SPLIT_PIXEL.get_or_init(|| {
+        let v = std::env::var("WASMORCH_PAR_SPLIT").unwrap_or_default();
+        let px = v != "canal";
+        eprintln!("[PAR] divisão das camadas com painel: {}", if px { "por pixels (linhas de saída)" } else { "por canais (WASMORCH_PAR_SPLIT=canal)" });
+        px
+    })
+}
+
+type Canal = (mpsc::Sender<(usize, Result<Vec<f32>>, u64, u64)>, mpsc::Receiver<(usize, Result<Vec<f32>>, u64, u64)>);
+
+/// 13/12: camada repartida por faixas de linhas de saída (pesos inteiros em
+/// cada trabalhador, guardados uma vez; entrada só da faixa + borda).
+#[allow(clippy::too_many_arguments)]
+fn run_layer_px(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: Vec<f32>, bn: [Vec<f32>; 4], input: Arc<Vec<f32>>, nw: usize,
+                wid: Option<&str>, res: Option<Arc<Vec<f32>>>, (rtx, rrx): Canal, prof: bool, t_ini: std::time::Instant,
+                oh: usize, ow: usize, k: usize, macs: u64) -> Result<Vec<f32>> {
+    let pool = pool();
+    let [co, ci, h, w, kh, kw, s, pd, _] = p;
+    let (co_u, s_u, pd_u, kh_u) = (co as usize, s as usize, pd as usize, kh as usize);
+    let per = oh.div_ceil(nw);
+    let mut faixas = Vec::new();
+    for wi in 0..nw {
+        let r0 = wi * per;
+        let r1 = ((wi + 1) * per).min(oh);
+        if r0 >= r1 {
+            break;
+        }
+        let nr = r1 - r0;
+        let x = Px { ci: ci as usize, h: h as usize, w: w as usize, pad: pd_u, iy0: (r0 * s_u) as i64 - pd_u as i64,
+                     rows: (nr - 1) * s_u + kh_u, r0, nr, oh, ow };
+        let job = Job {
+            kind,
+            p: [co, ci, x.rows as u32, w + 2 * pd, kh, kw, s, 0, 1],
+            eps,
+            weights: Arc::clone(&weights),
+            w_rng: (0, co_u * k),
+            bias: bias.clone(),
+            bn: bn.clone(),
+            input: Arc::clone(&input),
+            in_off: 0,
+            in_len: 0,
+            out_len: co_u * nr * ow,
+            reply: rtx.clone(),
+            idx: wi,
+            wkey: wid.map(|w| format!("{}#px", w)),
+            res: res.as_ref().map(|r| (Arc::clone(r), 0, 0)),
+            px: Some(x),
+        };
+        pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
+        faixas.push((r0, nr));
+    }
+    drop(rtx);
+    let parts = faixas.len();
+    let t_disp = t_ini.elapsed().as_micros() as u64;
+    let mut wt: Vec<(u64, u64, u64)> = Vec::new();
+    let mut outs: Vec<Option<Vec<f32>>> = (0..parts).map(|_| None).collect();
+    for _ in 0..parts {
+        let (i, r, cu, ku) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+        if prof {
+            wt.push((cu, ku, t_ini.elapsed().as_micros() as u64));
+        }
+        outs[i] = Some(r?);
+    }
+    let t_wait = t_ini.elapsed().as_micros() as u64;
+    // junta: saída [co][oh][ow]; cada faixa é [co][nr][ow]
+    let mut out = vec![0.0f32; co_u * oh * ow];
+    for (i, o) in outs.into_iter().enumerate() {
+        let o = o.unwrap();
+        let (r0, nr) = faixas[i];
+        if o.len() != co_u * nr * ow {
+            return Err(anyhow!("[PAR] faixa {} com {} floats (esperado {})", i, o.len(), co_u * nr * ow));
+        }
+        for c in 0..co_u {
+            let d = c * oh * ow + r0 * ow;
+            out[d..d + nr * ow].copy_from_slice(&o[c * nr * ow..(c + 1) * nr * ow]);
+        }
+    }
+    if prof {
+        prof_par(kind, p, oh * ow, macs, parts, t_disp, t_wait, t_ini.elapsed().as_micros() as u64, &wt, "pixel");
+    }
+    Ok(out)
+}
+
+/// 13/12: uma linha por camada em prof_par.csv (pasta do sys):
+/// tempos do lado do grupo (repartir, esperar, juntar) e de cada trabalhador
+/// (cópia da entrada, chamada do kernel; máximo, mínimo e soma).
+#[allow(clippy::too_many_arguments)]
+fn prof_par(kind: Kind, p: [u32; 9], npix: usize, macs: u64, parts: usize, t_disp: u64, t_wait: u64, t_end: u64, wt: &[(u64, u64, u64)], modo: &str) {
+    use std::io::Write;
+    let novo = !std::path::Path::new("prof_par.csv").exists();
+    let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("prof_par.csv") else { return };
+    if novo {
+        let _ = writeln!(f, "t_us,kind,c_out,c_in,h,w,k,stride,groups,npix,macs,parts,disp_us,wait_us,concat_us,total_us,copy_max,copy_sum,call_max,call_min,call_sum,first_arrival,last_arrival,modo");
+    }
+    let cmax = wt.iter().map(|x| x.0).max().unwrap_or(0);
+    let csum: u64 = wt.iter().map(|x| x.0).sum();
+    let kmax = wt.iter().map(|x| x.1).max().unwrap_or(0);
+    let kmin = wt.iter().map(|x| x.1).min().unwrap_or(0);
+    let ksum: u64 = wt.iter().map(|x| x.1).sum();
+    let a0 = wt.iter().map(|x| x.2).min().unwrap_or(0);
+    let a1 = wt.iter().map(|x| x.2).max().unwrap_or(0);
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_micros()).unwrap_or(0);
+    let _ = writeln!(f, "{},{:?},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+        ts, kind, p[0], p[1], p[2], p[3], p[4], p[6], p[8], npix, macs, parts, t_disp, t_wait - t_disp, t_end - t_wait, t_end, cmax, csum, kmax, kmin, ksum, a0, a1, modo);
 }
 
 // ---- pesos guardados por weight-id (10/12) ----------------------------------
@@ -414,10 +618,10 @@ fn camadas() -> &'static Mutex<std::collections::HashMap<String, Arc<Camada>>> {
 fn guardar(kind: Kind, id: String, c: Camada) {
     camadas().lock().unwrap().insert(format!("{:?}:{}", kind, id), Arc::new(c));
 }
-fn rodar_w(kind: Kind, id: &str, p: [u32; 9], input: Vec<f32>) -> Vec<f32> {
+fn rodar_w(kind: Kind, id: &str, p: [u32; 9], input: Vec<f32>, res: Option<Vec<f32>>) -> Vec<f32> {
     let id = &format!("{:?}:{}", kind, id);
     let c = camadas().lock().unwrap().get(id.as_str()).cloned().unwrap_or_else(|| panic!("[PAR] weight-id sem load-weights: {}", id));
-    run_layer_n(kind, p, c.eps, Arc::clone(&c.weights), c.bias.clone(), c.bn.clone(), Arc::new(input), par_n(), Some(id))
+    run_layer_n(kind, p, c.eps, Arc::clone(&c.weights), c.bias.clone(), c.bn.clone(), Arc::new(input), par_n(), Some(id), res.map(Arc::new))
         .unwrap_or_else(|e| panic!("{:#}", e))
 }
 
@@ -440,7 +644,7 @@ macro_rules! host_bn {
             fn $fnw(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
                     img: bind::planner::$m::plan::Data) -> bind::planner::$m::plan::Data {
                 let bind::planner::$m::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
-                let out = rodar_w($kind, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input);
+                let out = rodar_w($kind, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, None);
                 bind::planner::$m::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
             }
             #[allow(clippy::too_many_arguments)]
@@ -469,7 +673,7 @@ impl bind::planner::convworld::plan::Host for ParHost {
     fn conv_w(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
               img: bind::planner::convworld::plan::Data) -> bind::planner::convworld::plan::Data {
         let bind::planner::convworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
-        let out = rodar_w(Kind::Conv, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input);
+        let out = rodar_w(Kind::Conv, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, None);
         bind::planner::convworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
     }
     fn conv(&mut self, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
@@ -482,12 +686,29 @@ impl bind::planner::convworld::plan::Host for ParHost {
     }
 }
 
+// 13/12: tipo 27 (só a versão com pesos guardados)
+impl bind::planner::convbnsiluaddworld::plan::Host for ParHost {
+    #[allow(clippy::too_many_arguments)]
+    fn load_weights(&mut self, weight_id: String, epsilon: f32, weights: Vec<f32>, bias: Vec<f32>,
+                    scale: Vec<f32>, beta: Vec<f32>, mean: Vec<f32>, var: Vec<f32>) {
+        guardar(Kind::ConvBnSiluAdd, weight_id, Camada { eps: epsilon, weights: Arc::new(weights), bias, bn: [scale, beta, mean, var] });
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn convbnsiluadd_w(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
+                       img: bind::planner::convbnsiluaddworld::plan::Data, res: Vec<f32>) -> bind::planner::convbnsiluaddworld::plan::Data {
+        let bind::planner::convbnsiluaddworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+        let out = rodar_w(Kind::ConvBnSiluAdd, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, Some(res));
+        bind::planner::convbnsiluaddworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+}
+
 /// Registra as 4 interfaces no linker do grupo e sobe os trabalhadores.
 pub fn add_to_linker<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     bind::planner::convworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     bind::planner::convbnworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     bind::planner::convbnreluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     bind::planner::convbnsiluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::convbnsiluaddworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     let _ = pool();
     let n = par_n();
     eprintln!("[PAR] conv de CPU em {} trabalhadores por camada", n);
