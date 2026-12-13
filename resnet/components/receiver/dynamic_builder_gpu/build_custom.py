@@ -287,11 +287,22 @@ KERNELS = {
         # no kernel_call do Gemm isolado.
         "rust_match_variants": {
             "cpu": """                8 => {
-                    let weights = load_weights_file_cached(&p.weight_path);
-                    let bias    = load_weights_file_cached(&p.bias_path);
+                    // 13/12: pesos uma vez só (weight-id = caminho do arquivo de pesos),
+                    // como as convs de CPU desde 10/12 (antes: 411 MB por chamada no VGG)
+                    thread_local! {
+                        static CARREGADOS_8: std::cell::RefCell<std::collections::HashSet<String>> =
+                            std::cell::RefCell::new(std::collections::HashSet::new());
+                    }
+                    let wid = p.weight_path.clone();
+                    if CARREGADOS_8.with(|c| !c.borrow().contains(&wid)) {
+                        let weights = load_weights_file_cached(&p.weight_path);
+                        let bias    = load_weights_file_cached(&p.bias_path);
+                        bindings::planner::gemmworld::plan::load_weights(&wid, weights.as_slice(), bias.as_slice());
+                        CARREGADOS_8.with(|c| { c.borrow_mut().insert(wid.clone()); });
+                    }
                     let data = bindings::planner::gemmworld::plan::Data {
                         input: current_input,
-                        output: vec![0.0f32; p.out_features as usize],
+                        output: Vec::new(),
                         reply_to: reply_to.clone(),
                         current_kernel: current_step,
                         request: request_id,
@@ -299,8 +310,8 @@ KERNELS = {
                         from_step: origin_step,
                     model_id: input_img.model_id,
                     };
-                    let res = bindings::planner::gemmworld::plan::gemm(
-                        p.in_features, p.out_features, weights.as_slice(), bias.as_slice(), &data,
+                    let res = bindings::planner::gemmworld::plan::gemm_w(
+                        &wid, p.in_features, p.out_features, &data,
                     );
                     computed_output = res.output;
                 },""",
@@ -1917,6 +1928,19 @@ LANE_CODE[27] = """                27 => {
                 }"""
 
 
+def par_tipos():
+    """13/12: tipos de CPU que, com WASMORCH_PAR_CONV=1, ficam no runtime (paralelos).
+    Tensores residentes v2: soma (5), soma+ReLU (26) e maxpool (4) também, salvo
+    WASMORCH_PAR_ELEM=0."""
+    t = (1, 8, 23, 24, 25, 27)
+    if os.environ.get("WASMORCH_PAR_ELEM", "1") != "0":
+        t = t + (4, 5, 26)
+        # v3 (YOLO): sigmoid, mul, concat, reshape, transpose, resize; salvo WASMORCH_PAR_V3=0
+        if os.environ.get("WASMORCH_PAR_V3", "1") != "0":
+            t = t + (10, 11, 14, 15, 16, 18)
+    return t
+
+
 def generate_lib_rs(active_kernel_ids, variant_map):
     # active_kernel_ids também define LOCAL_KERNELS, usado só para rotular
     # o log (dispatch local/network) — não afeta o roteamento em si.
@@ -1962,6 +1986,27 @@ def generate_lib_rs(active_kernel_ids, variant_map):
     # Só declara o estado de controle do Gemm GPU se ele de fato estiver
     # presente neste nó — evita código morto/não-usado nos outros casos.
     gemm_gpu_state = ""
+    # 13/12: tensores residentes (conv paralela de CPU no runtime). O runtime pode
+    # devolver um "apelido" de 3 floats no lugar da saída; o grupo o repassa às
+    # convs paralelas seguintes e pede o dado (par_fetch) antes de qualquer outro uso.
+    _fw = [(k, f) for k, f in ((1, "conv"), (23, "convbn"), (24, "convbnrelu"), (25, "convbnsilu"))
+           if k in active_kernel_ids and variant_map.get(k, "cpu") == "cpu"]
+    gemm_gpu_state += (
+        "// 13/12: tensores residentes no runtime\n"
+        "const PAR_KTS: &[u8] = &[" + ", ".join(str(k) for k in par_tipos() if k != 8) + "];\n"
+        "fn par_is_handle(v: &[f32]) -> bool { v.len() == 3 && v[0] == -1.2345678e38f32 && v[2] == 7777.0f32 }\n"
+    )
+    if _fw:
+        _k, _f = _fw[0]
+        _m = KERNELS[_k]["name"] + "world"
+        gemm_gpu_state += (
+            "fn par_fetch(v: Vec<f32>) -> Vec<f32> {\n"
+            f"    let data = bindings::planner::{_m}::plan::Data {{ input: v, output: Vec::new(), reply_to: String::new(), current_kernel: 0, request: 0, kernels: vec![], from_step: 0, model_id: 0 }};\n"
+            f"    bindings::planner::{_m}::plan::{_f}_w(\"#fetch\", 0, 0, 0, 0, 0, 0, 0, 0, 0, &data).output\n"
+            "}\n"
+        )
+    else:
+        gemm_gpu_state += "fn par_fetch(_v: Vec<f32>) -> Vec<f32> { panic!(\"par_fetch sem conv de CPU no grupo\") }\n"
     # 09/11 (4a): conjunto de (tipo:weight-id) já enviados aos kernels GPU de
     # Conv/BN/ConvBN/ConvBNReLU neste processo (o gemm tem o seu próprio).
     if any(variant_map.get(k) == "gpu" for k in (1, 2, 8, 23, 24, 25, 27) if k in active_kernel_ids):
@@ -2726,6 +2771,12 @@ fn handle_client(
                 step_route_dest(routing, input_img.model_id, current_step)
             }};
             let dispatch_kt: u8 = if step_dest.is_some() {{ 0 }} else {{ current_node.kernel_type }};
+            // 13/12: tensor residente no runtime (conv paralela de CPU): só vira
+            // dado de verdade quando o próximo uso não é uma conv paralela local
+            // (outra operação, outro nó/corte ou fim da rede).
+            if par_is_handle(&current_input) && !(dispatch_kt != 0 && PAR_KTS.contains(&dispatch_kt)) {{
+                current_input = par_fetch(std::mem::take(&mut current_input));
+            }}
 {lane_block}
 
             match dispatch_kt {{
@@ -2862,7 +2913,7 @@ fn handle_client(
 
             if current_node.next_steps.is_empty() {{
                 vprintln!("Fim da rede alcançado localmente no Step {{}}! Saída com {{}} elementos.", current_step, computed_output.len());
-                final_output = computed_output;
+                final_output = if par_is_handle(&computed_output) {{ par_fetch(computed_output) }} else {{ computed_output }};
                 final_from_step = current_step;
                 reached_final = true;
                 break;
@@ -3080,9 +3131,9 @@ def main():
     # runtime as implementa repartindo cada camada entre N cópias isoladas do
     # mesmo kernel, uma por thread (wasi-gfx-runtime/examples/runtime/src/par_conv.rs).
     if os.environ.get("WASMORCH_PAR_CONV") == "1":
-        # 13/12: + 27 (conv+BN+SiLU+soma do resíduo), também repartida pelo runtime
-        _par = [k for (k, _, _, v) in plug_list if k in (1, 23, 24, 25, 27) and v == "cpu"]
-        plug_list = [x for x in plug_list if not (x[0] in (1, 23, 24, 25, 27) and x[3] == "cpu")]
+        # 13/12: + 27 (conv+BN+SiLU+soma do resíduo) e 8 (gemm), também repartidos pelo runtime
+        _par = [k for (k, _, _, v) in plug_list if k in par_tipos() and v == "cpu"]
+        plug_list = [x for x in plug_list if not (x[0] in par_tipos() and x[3] == "cpu")]
         if _par:
             print(f"[*] WASMORCH_PAR_CONV=1: conv de CPU {_par} fica no runtime (paralela), fora da composição")
 

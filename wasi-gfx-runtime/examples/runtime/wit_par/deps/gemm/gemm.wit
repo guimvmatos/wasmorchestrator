@@ -1,0 +1,37 @@
+package planner:gemmworld;
+
+interface plan {
+
+    record data {
+        input: list<f32>,
+        output: list<f32>,
+        reply-to: string,
+        kernels: list<u8>,
+        current-kernel: u32,
+        request: u32,
+        from-step: u32,
+    model-id: u32
+    }
+  
+    gemm: func(
+        in-features: u32, 
+        out-features: u32, 
+        weights: list<f32>, 
+        bias: list<f32>, 
+        result-container: data
+    ) -> data;
+
+    // 13/12: pesos uma vez só (como as convs de CPU desde 10/12). load-weights
+    // guarda os pesos sob weight-id; gemm-w usa os guardados e só recebe a
+    // entrada. Antes, a camada densa do VGG (411 MB) atravessava a fronteira do
+    // componente em TODA inferência. Devolve a entrada vazia e cria a saída.
+    load-weights: func(weight-id: string, weights: list<f32>, bias: list<f32>);
+    gemm-w: func(weight-id: string, in-features: u32, out-features: u32, img: data) -> data;
+    
+}
+
+world gemmworld {
+
+    export plan;
+
+}

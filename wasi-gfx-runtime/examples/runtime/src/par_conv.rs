@@ -26,6 +26,7 @@
 // fila com várias fatias por trabalhador (v2) ficou PIOR em todos os N: cada
 // fatia copia a entrada inteira e refaz o painel im2col; o limite hoje são as
 // cópias (pesos e entrada atravessam a fronteira do componente a cada chamada).
+use std::collections::HashMap;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -55,6 +56,40 @@ mod w_convbnsilu {
 mod w_convbnsiluadd {
     wasmtime::component::bindgen!({ path: "wit_par", world: "w-convbnsiluadd" });
 }
+// 13/12: camada densa (tipo 8) repartida por linhas de saída (cada trabalhador
+// guarda só as SUAS linhas de pesos, uma vez; a entrada é um vetor pequeno).
+mod w_gemm {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-gemm" });
+}
+
+// 13/12 (residentes v2): soma, soma+ReLU e maxpool também nos trabalhadores, para
+// o tensor não voltar ao grupo entre uma conv e outra.
+mod w_add {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-add" });
+}
+mod w_addrelu {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-addrelu" });
+}
+mod w_maxpool {
+    wasmtime::component::bindgen!({ path: "wit_par", world: "w-maxpool" });
+}
+// 13/12 (residentes v3, YOLO)
+mod w_sigmoid { wasmtime::component::bindgen!({ path: "wit_par", world: "w-sigmoid" }); }
+mod w_mul { wasmtime::component::bindgen!({ path: "wit_par", world: "w-mul" }); }
+mod w_concat { wasmtime::component::bindgen!({ path: "wit_par", world: "w-concat" }); }
+mod w_transpose { wasmtime::component::bindgen!({ path: "wit_par", world: "w-transpose" }); }
+mod w_resize { wasmtime::component::bindgen!({ path: "wit_par", world: "w-resize" }); }
+
+/// 13/12 (v3): operação inteira num trabalhador só (argumentos próprios).
+enum Extra {
+    Mul { a: Arc<Vec<f32>>, b: Arc<Vec<f32>> },
+    Concat { inputs: Vec<Arc<Vec<f32>>>, shapes: Vec<Vec<u32>>, axis: u32 },
+    Transpose { x: Arc<Vec<f32>>, shape: Vec<u32>, perm: Vec<u32> },
+    Resize { x: Arc<Vec<f32>>, c: u32, h: u32, w: u32, sh: f32, sw: f32 },
+}
+
+/// Abaixo disso (elementos) a soma/maxpool não divide: um trabalhador só.
+const ELEM_MIN: usize = 1 << 16;
 
 /// Abaixo disso (multiplica-somas da camada) não divide: um trabalhador só.
 const PAR_MIN_MACS: u64 = 4_000_000;
@@ -66,6 +101,12 @@ enum Kind {
     ConvBnRelu,
     ConvBnSilu,
     ConvBnSiluAdd,
+    Gemm,
+    Add,
+    AddRelu,
+    MaxPool,
+    Sigmoid,
+    Single,
 }
 
 /// Uma fatia de camada para um trabalhador.
@@ -95,6 +136,8 @@ struct Job {
     // tensor inteiro, e o kernel roda com padding 0 só na sua faixa: o painel
     // im2col deixa de ser montado inteiro por todos os trabalhadores.
     px: Option<Px>,
+    // 13/12 (v3): Some = operação inteira com argumentos próprios (Kind::Single)
+    extra: Option<Extra>,
 }
 
 #[derive(Clone, Copy)]
@@ -289,12 +332,74 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
     let c24 = w_convbnrelu::WConvbnrelu::instantiate(&mut store, &load("convbnrelu/convbnreluworld_component.wasm")?, &linker)?;
     let c25 = w_convbnsilu::WConvbnsilu::instantiate(&mut store, &load("convbnsilu/convbnsiluworld_component.wasm")?, &linker)?;
     let c27 = w_convbnsiluadd::WConvbnsiluadd::instantiate(&mut store, &load("convbnsiluadd/convbnsiluaddworld_component.wasm")?, &linker)?;
+    let c8 = w_gemm::WGemm::instantiate(&mut store, &load("gemm/gemmworld_component.wasm")?, &linker)?;
+    let c5 = w_add::WAdd::instantiate(&mut store, &load("add/addworld_component.wasm")?, &linker)?;
+    let c26 = w_addrelu::WAddrelu::instantiate(&mut store, &load("addrelu/addreluworld_component.wasm")?, &linker)?;
+    let c4 = w_maxpool::WMaxpool::instantiate(&mut store, &load("maxpool/maxpoolworld_component.wasm")?, &linker)?;
+    let c10 = w_sigmoid::WSigmoid::instantiate(&mut store, &load("sigmoid/sigmoidworld_component.wasm")?, &linker)?;
+    let c11 = w_mul::WMul::instantiate(&mut store, &load("mul/mulworld_component.wasm")?, &linker)?;
+    let c14 = w_concat::WConcat::instantiate(&mut store, &load("concat/concatworld_component.wasm")?, &linker)?;
+    let c16 = w_transpose::WTranspose::instantiate(&mut store, &load("transpose/transposeworld_component.wasm")?, &linker)?;
+    let c18 = w_resize::WResize::instantiate(&mut store, &load("resize/resizeworld_component.wasm")?, &linker)?;
     if id == 0 {
         eprintln!("[PAR] trabalhadores prontos (kernels de {})", d);
     }
     let mut carregados: std::collections::HashSet<String> = std::collections::HashSet::new();
     while let Ok(j) = rx.recv() {
         let [co, ci, h, w, kh, kw, s, pd, g] = j.p;
+        // 13/12 (v3): operação inteira num trabalhador
+        if let Some(x) = j.extra {
+            let tk0 = std::time::Instant::now();
+            macro_rules! dd { ($m:ident, $w:ident) => { $m::exports::planner::$w::plan::Data { input: Vec::new(), output: Vec::new(), reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 } }; }
+            let r: Result<Vec<f32>> = (|| -> Result<Vec<f32>> {
+                Ok(match x {
+                    Extra::Mul { a, b } => c11.planner_mulworld_plan().call_mul(&mut store, &a, &b, &dd!(w_mul, mulworld))?.output,
+                    Extra::Concat { inputs, shapes, axis } => {
+                        let ins: Vec<Vec<f32>> = inputs.iter().map(|v| (**v).clone()).collect();
+                        c14.planner_concatworld_plan().call_concat(&mut store, &ins, &shapes, axis, &dd!(w_concat, concatworld))?.output
+                    }
+                    Extra::Transpose { x, shape, perm } => c16.planner_transposeworld_plan().call_transpose(&mut store, &x, &shape, &perm, &dd!(w_transpose, transposeworld))?.output,
+                    Extra::Resize { x, c, h, w, sh, sw } => c18.planner_resizeworld_plan().call_resize(&mut store, &x, c, h, w, sh, sw, &dd!(w_resize, resizeworld))?.output,
+                })
+            })();
+            let call_us = tk0.elapsed().as_micros() as u64;
+            let _ = j.reply.send((j.idx, r, 0, call_us));
+            continue;
+        }
+        // 13/12: soma / soma+ReLU (fatia de elementos), sigmoid e maxpool (fatia de canais)
+        if matches!(j.kind, Kind::Add | Kind::AddRelu | Kind::MaxPool | Kind::Sigmoid) {
+            let tc0 = std::time::Instant::now();
+            let a = &j.input[j.in_off..j.in_off + j.in_len];
+            let copy_us = tc0.elapsed().as_micros() as u64;
+            let tk0 = std::time::Instant::now();
+            let r: Result<Vec<f32>> = (|| -> Result<Vec<f32>> {
+                Ok(match j.kind {
+                    Kind::Add => {
+                        let (bv, b0, b1) = j.res.as_ref().ok_or_else(|| anyhow!("[PAR] soma sem 2º operando"))?;
+                        let d = w_add::exports::planner::addworld::plan::Data { input: Vec::new(), output: Vec::new(), reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                        c5.planner_addworld_plan().call_add(&mut store, a, &bv[*b0..*b1], &d)?.output
+                    }
+                    Kind::AddRelu => {
+                        let (bv, b0, b1) = j.res.as_ref().ok_or_else(|| anyhow!("[PAR] soma sem 2º operando"))?;
+                        let d = w_addrelu::exports::planner::addreluworld::plan::Data { input: Vec::new(), output: Vec::new(), reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                        c26.planner_addreluworld_plan().call_addrelu(&mut store, a, &bv[*b0..*b1], &d)?.output
+                    }
+                    Kind::Sigmoid => {
+                        let d = w_sigmoid::exports::planner::sigmoidworld::plan::Data { input: a.to_vec(), output: vec![0.0f32; a.len()], reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                        c10.planner_sigmoidworld_plan().call_sigmoid(&mut store, &d)?.output
+                    }
+                    _ => {
+                        // p = [canais da fatia, -, h, w, kh, kw, stride, padding, -]
+                        let d = w_maxpool::exports::planner::maxpoolworld::plan::Data { input: a.to_vec(), output: vec![0.0f32; j.out_len], reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                        c4.planner_maxpoolworld_plan().call_maxpool(&mut store, co, h, w, kh, kw, s, pd, &d)?.output
+                    }
+                })
+            })();
+            let _ = (ci, g);
+            let call_us = tk0.elapsed().as_micros() as u64;
+            let _ = j.reply.send((j.idx, r, copy_us, call_us));
+            continue;
+        }
         if let Some(key) = j.wkey.as_deref() {
             let tc0 = std::time::Instant::now();
             let input = match &j.px { Some(x) => px_input(&j.input, x), None => j.input[j.in_off..j.in_off + j.in_len].to_vec() };
@@ -334,6 +439,13 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
                         let rs: &[f32] = match &res_px { Some(v) => v.as_slice(), None => &rv[*r0..*r1] };
                         k.call_convbnsiluadd_w(&mut store, key, co, ci, h, w, kh, kw, s, pd, g, &img!(w_convbnsiluadd, convbnsiluaddworld), rs)?.output
                     }
+                    Kind::Gemm => {
+                        // p = [out (fatia), in, ...]
+                        let k = c8.planner_gemmworld_plan();
+                        if novo { k.call_load_weights(&mut store, key, wsl, &j.bias)?; }
+                        k.call_gemm_w(&mut store, key, ci, co, &img!(w_gemm, gemmworld))?.output
+                    }
+                    Kind::Add | Kind::AddRelu | Kind::MaxPool | Kind::Sigmoid | Kind::Single => unreachable!(),
                 })
             })();
             if r.is_ok() && novo {
@@ -373,6 +485,12 @@ fn worker_loop(id: usize, rx: mpsc::Receiver<Job>) -> Result<()> {
                 }
                 // o tipo 27 só existe com pesos guardados (weight-id)
                 Kind::ConvBnSiluAdd => return Err(anyhow!("[PAR] tipo 27 sem weight-id")),
+                Kind::Add | Kind::AddRelu | Kind::MaxPool | Kind::Sigmoid | Kind::Single => unreachable!(),
+                Kind::Gemm => {
+                    use w_gemm::exports::planner::gemmworld::plan::Data;
+                    let img = Data { input, output, reply_to: String::new(), kernels: Vec::new(), current_kernel: 0, request: 0, from_step: 0, model_id: 0 };
+                    c8.planner_gemmworld_plan().call_gemm(&mut store, ci, co, &j.weights[j.w_rng.0..j.w_rng.1], &j.bias, &img)?.output
+                }
             })
         })();
         let call_us = tk0.elapsed().as_micros() as u64;
@@ -468,6 +586,7 @@ fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: 
             wkey: wid.map(|w| format!("{}#{}-{}#{}", w, c0, c1, pg)),
             res: res.as_ref().map(|r| (Arc::clone(r), c0 * npix, c1 * npix)),
             px: None,
+            extra: None,
         };
         pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
         parts += 1;
@@ -492,6 +611,281 @@ fn run_layer_n(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias: 
         prof_par(kind, p, npix, macs, parts, t_disp, t_wait, t_ini.elapsed().as_micros() as u64, &wt, "canal");
     }
     Ok(out)
+}
+
+/// 13/12: camada densa repartida por linhas de saída (blocos de 4).
+fn run_gemm(c: &Camada, id: Option<&str>, in_f: u32, out_f: u32, input: Vec<f32>) -> Result<Vec<f32>> {
+    let pool = pool();
+    let prof = std::path::Path::new("prof_on").exists();
+    let t_ini = std::time::Instant::now();
+    let (nin, nout) = (in_f as usize, out_f as usize);
+    let macs = (nin * nout) as u64;
+    let nunits = nout.div_ceil(4);
+    let nw = if macs < PAR_MIN_MACS { 1 } else { par_n().min(pool.tx.len()).min(nunits).max(1) };
+    let per = nunits.div_ceil(nw);
+    let input = Arc::new(input);
+    let (rtx, rrx) = mpsc::channel();
+    let mut parts = 0usize;
+    for wi in 0..nw {
+        let o0 = (wi * per * 4).min(nout);
+        let o1 = ((wi + 1) * per * 4).min(nout);
+        if o0 >= o1 {
+            break;
+        }
+        let job = Job {
+            kind: Kind::Gemm,
+            p: [(o1 - o0) as u32, in_f, 0, 0, 0, 0, 0, 0, 1],
+            eps: 0.0,
+            weights: Arc::clone(&c.weights),
+            w_rng: (o0 * nin, o1 * nin),
+            bias: if c.bias.is_empty() { Vec::new() } else { c.bias[o0..o1].to_vec() },
+            bn: [vec![], vec![], vec![], vec![]],
+            input: Arc::clone(&input),
+            in_off: 0,
+            in_len: nin,
+            out_len: o1 - o0,
+            reply: rtx.clone(),
+            idx: wi,
+            wkey: id.map(|w| format!("{}#{}-{}", w, o0, o1)),
+            res: None,
+            px: None,
+            extra: None,
+        };
+        pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
+        parts += 1;
+    }
+    drop(rtx);
+    let t_disp = t_ini.elapsed().as_micros() as u64;
+    let mut wt = Vec::new();
+    let mut outs: Vec<Option<Vec<f32>>> = (0..parts).map(|_| None).collect();
+    for _ in 0..parts {
+        let (i, r, cu, ku) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+        if prof {
+            wt.push((cu, ku, t_ini.elapsed().as_micros() as u64));
+        }
+        outs[i] = Some(r?);
+    }
+    let t_wait = t_ini.elapsed().as_micros() as u64;
+    let mut out = Vec::with_capacity(nout);
+    for o in outs.into_iter() {
+        out.extend_from_slice(&o.unwrap());
+    }
+    if prof {
+        prof_par(Kind::Gemm, [out_f, in_f, 1, 1, 1, 1, 1, 0, 1], 1, macs, parts, t_disp, t_wait, t_ini.elapsed().as_micros() as u64, &wt, "linhas");
+    }
+    Ok(out)
+}
+
+/// 13/12 (residentes v2): soma / soma+ReLU (fatias de elementos) e maxpool
+/// (fatias de canais) nos trabalhadores, com o MESMO kernel .wasm do grupo.
+fn run_elem(kind: Kind, a: Arc<Vec<f32>>, b: Option<Arc<Vec<f32>>>, mp: [u32; 6]) -> Result<Vec<f32>> {
+    let pool = pool();
+    // mp (maxpool) = [canais, h, w, kh, kw/stride/padding empacotados abaixo]
+    let (units, in_u, out_u) = match kind {
+        Kind::MaxPool => {
+            let [ch, h, w, k, s, pd] = mp;
+            let oh = ((h + 2 * pd - k) / s + 1) as usize;
+            let ow = ((w + 2 * pd - k) / s + 1) as usize;
+            (ch as usize, (h * w) as usize, oh * ow)
+        }
+        Kind::Sigmoid => (a.len(), 1, 1),
+        _ => {
+            let b = b.as_ref().ok_or_else(|| anyhow!("[PAR] soma sem 2º operando"))?;
+            if b.len() != a.len() {
+                return Err(anyhow!("[PAR] soma com tamanhos diferentes: {} e {}", a.len(), b.len()));
+            }
+            (a.len(), 1, 1)
+        }
+    };
+    let total = units * in_u;
+    let nw = if total < ELEM_MIN { 1 } else { par_n().min(pool.tx.len()).min(units).max(1) };
+    // fatias de elementos alinhadas em 16 (vetores de 4 floats inteiros)
+    let per = if kind == Kind::MaxPool { units.div_ceil(nw) } else { units.div_ceil(nw).div_ceil(16) * 16 };
+    let (rtx, rrx) = mpsc::channel();
+    let mut parts = 0usize;
+    for wi in 0..nw {
+        let u0 = (wi * per).min(units);
+        let u1 = ((wi + 1) * per).min(units);
+        if u0 >= u1 {
+            break;
+        }
+        let p = match kind {
+            Kind::MaxPool => [(u1 - u0) as u32, 0, mp[1], mp[2], mp[3], mp[3], mp[4], mp[5], 1],
+            _ => [0; 9],
+        };
+        let job = Job {
+            kind,
+            p,
+            eps: 0.0,
+            weights: Arc::new(Vec::new()),
+            w_rng: (0, 0),
+            bias: Vec::new(),
+            bn: [vec![], vec![], vec![], vec![]],
+            input: Arc::clone(&a),
+            in_off: u0 * in_u,
+            in_len: (u1 - u0) * in_u,
+            out_len: (u1 - u0) * out_u,
+            reply: rtx.clone(),
+            idx: wi,
+            wkey: None,
+            res: b.as_ref().map(|bv| (Arc::clone(bv), u0, u1)),
+            px: None,
+            extra: None,
+        };
+        pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
+        parts += 1;
+    }
+    drop(rtx);
+    let mut outs: Vec<Option<Vec<f32>>> = (0..parts).map(|_| None).collect();
+    for _ in 0..parts {
+        let (i, r, _, _) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+        outs[i] = Some(r?);
+    }
+    if parts == 1 {
+        return Ok(outs.pop().unwrap().unwrap());
+    }
+    let mut out = Vec::with_capacity(units * out_u);
+    for o in outs.into_iter() {
+        out.extend_from_slice(&o.unwrap());
+    }
+    Ok(out)
+}
+
+fn elem_saida(kind: Kind, a: Vec<f32>, b: Option<Vec<f32>>, mp: [u32; 6], request: u32) -> Vec<f32> {
+    let out = run_elem(kind, resolve(a), b.map(resolve), mp).unwrap_or_else(|e| panic!("{:#}", e));
+    if residente() { guarda_residente(request, out) } else { out }
+}
+
+impl bind::planner::addworld::plan::Host for ParHost {
+    fn add(&mut self, a: Vec<f32>, b: Vec<f32>, rc: bind::planner::addworld::plan::Data) -> bind::planner::addworld::plan::Data {
+        let bind::planner::addworld::plan::Data { input: _, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = rc;
+        let out = elem_saida(Kind::Add, a, Some(b), [0; 6], request);
+        bind::planner::addworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+}
+impl bind::planner::addreluworld::plan::Host for ParHost {
+    fn addrelu(&mut self, a: Vec<f32>, b: Vec<f32>, rc: bind::planner::addreluworld::plan::Data) -> bind::planner::addreluworld::plan::Data {
+        let bind::planner::addreluworld::plan::Data { input: _, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = rc;
+        let out = elem_saida(Kind::AddRelu, a, Some(b), [0; 6], request);
+        bind::planner::addreluworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+}
+impl bind::planner::maxpoolworld::plan::Host for ParHost {
+    #[allow(clippy::too_many_arguments)]
+    fn maxpool(&mut self, channels: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32,
+               img: bind::planner::maxpoolworld::plan::Data) -> bind::planner::maxpoolworld::plan::Data {
+        let bind::planner::maxpoolworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+        if kh != kw {
+            panic!("[PAR] maxpool com janela não quadrada ({}x{}) não suportado no caminho paralelo", kh, kw);
+        }
+        let out = elem_saida(Kind::MaxPool, input, None, [channels, h_in, w_in, kh, stride, padding], request);
+        bind::planner::maxpoolworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+}
+
+static CONCAT_JUNTA: OnceLock<bool> = OnceLock::new();
+fn concat_junta() -> bool {
+    *CONCAT_JUNTA.get_or_init(|| std::env::var("WASMORCH_PAR_CONCAT").map(|v| v != "0").unwrap_or(true))
+}
+
+/// 13/12 (v3): roda uma operação inteira num trabalhador (rodízio entre os N).
+fn run_single(x: Extra) -> Result<Vec<f32>> {
+    static RR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let pool = pool();
+    let wi = RR.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % par_n().min(pool.tx.len()).max(1);
+    let (rtx, rrx) = mpsc::channel();
+    let job = Job {
+        kind: Kind::Single, p: [0; 9], eps: 0.0, weights: Arc::new(Vec::new()), w_rng: (0, 0), bias: Vec::new(),
+        bn: [vec![], vec![], vec![], vec![]], input: Arc::new(Vec::new()), in_off: 0, in_len: 0, out_len: 0,
+        reply: rtx, idx: 0, wkey: None, res: None, px: None, extra: Some(x),
+    };
+    pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
+    let (_, r, _, _) = rrx.recv().map_err(|_| anyhow!("[PAR] resposta perdida"))?;
+    r
+}
+
+fn single_saida(x: Extra, request: u32) -> Vec<f32> {
+    let out = run_single(x).unwrap_or_else(|e| panic!("{:#}", e));
+    if residente() { guarda_residente(request, out) } else { out }
+}
+
+macro_rules! dados {
+    ($m:ident, $out:expr, $rc:ident) => {{
+        let bind::planner::$m::plan::Data { input: _, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = $rc;
+        let out = $out(request);
+        bind::planner::$m::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }};
+}
+
+impl bind::planner::sigmoidworld::plan::Host for ParHost {
+    fn sigmoid(&mut self, img: bind::planner::sigmoidworld::plan::Data) -> bind::planner::sigmoidworld::plan::Data {
+        let input = img.input.clone();
+        dados!(sigmoidworld, |rq| elem_saida(Kind::Sigmoid, input, None, [0; 6], rq), img)
+    }
+}
+impl bind::planner::mulworld::plan::Host for ParHost {
+    fn mul(&mut self, a: Vec<f32>, b: Vec<f32>, rc: bind::planner::mulworld::plan::Data) -> bind::planner::mulworld::plan::Data {
+        dados!(mulworld, |rq| single_saida(Extra::Mul { a: resolve(a), b: resolve(b) }, rq), rc)
+    }
+}
+impl bind::planner::concatworld::plan::Host for ParHost {
+    fn concat(&mut self, inputs: Vec<Vec<f32>>, shapes: Vec<Vec<u32>>, axis: u32, rc: bind::planner::concatworld::plan::Data) -> bind::planner::concatworld::plan::Data {
+        let inputs: Vec<Arc<Vec<f32>>> = inputs.into_iter().map(resolve).collect();
+        // 13/12c: com o produto das dimensões antes do eixo = 1 (o caso do YOLO,
+        // lote 1, eixo dos canais), concatenar é só pôr os tensores em sequência:
+        // a mesma junção que o runtime já faz com as fatias dos trabalhadores. Sem
+        // kernel e sem atravessar memória de componente. WASMORCH_PAR_CONCAT=0 desliga.
+        let fora = shapes.iter().all(|sh| sh.iter().take(axis as usize).map(|&d| d.max(1) as u64).product::<u64>() == 1);
+        if fora && concat_junta() {
+            return dados!(concatworld, |rq| {
+                let total: usize = inputs.iter().map(|v| v.len()).sum();
+                let mut out = Vec::with_capacity(total);
+                for v in inputs.iter() {
+                    out.extend_from_slice(v);
+                }
+                if residente() { guarda_residente(rq, out) } else { out }
+            }, rc);
+        }
+        dados!(concatworld, |rq| single_saida(Extra::Concat { inputs, shapes, axis }, rq), rc)
+    }
+}
+impl bind::planner::transposeworld::plan::Host for ParHost {
+    fn transpose(&mut self, input: Vec<f32>, shape: Vec<u32>, perm: Vec<u32>, rc: bind::planner::transposeworld::plan::Data) -> bind::planner::transposeworld::plan::Data {
+        dados!(transposeworld, |rq| single_saida(Extra::Transpose { x: resolve(input), shape, perm }, rq), rc)
+    }
+}
+impl bind::planner::resizeworld::plan::Host for ParHost {
+    #[allow(clippy::too_many_arguments)]
+    fn resize(&mut self, input: Vec<f32>, channels: u32, h_in: u32, w_in: u32, scale_h: f32, scale_w: f32, rc: bind::planner::resizeworld::plan::Data) -> bind::planner::resizeworld::plan::Data {
+        dados!(resizeworld, |rq| single_saida(Extra::Resize { x: resolve(input), c: channels, h: h_in, w: w_in, sh: scale_h, sw: scale_w }, rq), rc)
+    }
+}
+/// Reshape não faz conta: o apelido passa adiante como está (sem cópia nem trabalhador).
+impl bind::planner::reshapeworld::plan::Host for ParHost {
+    fn reshape(&mut self, input: Vec<f32>, rc: bind::planner::reshapeworld::plan::Data) -> bind::planner::reshapeworld::plan::Data {
+        dados!(reshapeworld, |_rq| input, rc)
+    }
+}
+
+impl bind::planner::gemmworld::plan::Host for ParHost {
+    fn load_weights(&mut self, weight_id: String, weights: Vec<f32>, bias: Vec<f32>) {
+        guardar(Kind::Gemm, weight_id, Camada { eps: 0.0, weights: Arc::new(weights), bias, bn: [vec![], vec![], vec![], vec![]] });
+    }
+    fn gemm_w(&mut self, weight_id: String, in_features: u32, out_features: u32,
+              img: bind::planner::gemmworld::plan::Data) -> bind::planner::gemmworld::plan::Data {
+        let bind::planner::gemmworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
+        let id = format!("{:?}:{}", Kind::Gemm, weight_id);
+        let c = camadas().lock().unwrap().get(id.as_str()).cloned().unwrap_or_else(|| panic!("[PAR] weight-id sem load-weights: {}", id));
+        let out = run_gemm(&c, Some(&id), in_features, out_features, (*resolve(input)).clone()).unwrap_or_else(|e| panic!("{:#}", e));
+        bind::planner::gemmworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
+    fn gemm(&mut self, in_features: u32, out_features: u32, weights: Vec<f32>, bias: Vec<f32>,
+            result_container: bind::planner::gemmworld::plan::Data) -> bind::planner::gemmworld::plan::Data {
+        let bind::planner::gemmworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = result_container;
+        let c = Camada { eps: 0.0, weights: Arc::new(weights), bias, bn: [vec![], vec![], vec![], vec![]] };
+        let out = run_gemm(&c, None, in_features, out_features, input).unwrap_or_else(|e| panic!("{:#}", e));
+        bind::planner::gemmworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
+    }
 }
 
 static SPLIT_PIXEL: OnceLock<bool> = OnceLock::new();
@@ -543,6 +937,7 @@ fn run_layer_px(kind: Kind, p: [u32; 9], eps: f32, weights: Arc<Vec<f32>>, bias:
             wkey: wid.map(|w| format!("{}#px", w)),
             res: res.as_ref().map(|r| (Arc::clone(r), 0, 0)),
             px: Some(x),
+            extra: None,
         };
         pool.tx[wi].lock().unwrap().send(job).map_err(|_| anyhow!("[PAR] trabalhador {} indisponível", wi))?;
         faixas.push((r0, nr));
@@ -618,11 +1013,63 @@ fn camadas() -> &'static Mutex<std::collections::HashMap<String, Arc<Camada>>> {
 fn guardar(kind: Kind, id: String, c: Camada) {
     camadas().lock().unwrap().insert(format!("{:?}:{}", kind, id), Arc::new(c));
 }
-fn rodar_w(kind: Kind, id: &str, p: [u32; 9], input: Vec<f32>, res: Option<Vec<f32>>) -> Vec<f32> {
+fn rodar_w(kind: Kind, id: &str, p: [u32; 9], input: Vec<f32>, res: Option<Vec<f32>>, request: u32) -> Vec<f32> {
+    // 13/12: pedido do grupo para transformar um apelido em dado
+    if id == "#fetch" {
+        return (*resolve(input)).clone();
+    }
     let id = &format!("{:?}:{}", kind, id);
     let c = camadas().lock().unwrap().get(id.as_str()).cloned().unwrap_or_else(|| panic!("[PAR] weight-id sem load-weights: {}", id));
-    run_layer_n(kind, p, c.eps, Arc::clone(&c.weights), c.bias.clone(), c.bn.clone(), Arc::new(input), par_n(), Some(id), res.map(Arc::new))
-        .unwrap_or_else(|e| panic!("{:#}", e))
+    let out = run_layer_n(kind, p, c.eps, Arc::clone(&c.weights), c.bias.clone(), c.bn.clone(), resolve(input), par_n(), Some(id), res.map(resolve))
+        .unwrap_or_else(|e| panic!("{:#}", e));
+    if residente() { guarda_residente(request, out) } else { out }
+}
+
+// ===== 13/12: tensores residentes =============================================
+// A saída de uma conv paralela fica no runtime e o grupo recebe só um apelido de
+// 3 floats [MARCA, id, 7777]. A conv paralela seguinte recebe o apelido e usa o
+// tensor direto (sem atravessar a fronteira do componente duas vezes); qualquer
+// outro uso pede o dado ("#fetch"). Guarda as saídas das 4 últimas requisições.
+// WASMORCH_PAR_RESIDENT=0 desliga (comparação).
+const RES_MARCA: f32 = -1.2345678e38;
+const RES_FIM: f32 = 7777.0;
+struct Residentes { mapa: HashMap<u32, (u32, Arc<Vec<f32>>)>, prox: u32, recentes: std::collections::VecDeque<u32> }
+static RESID: OnceLock<Mutex<Residentes>> = OnceLock::new();
+fn resid() -> &'static Mutex<Residentes> {
+    RESID.get_or_init(|| Mutex::new(Residentes { mapa: HashMap::new(), prox: 1, recentes: std::collections::VecDeque::new() }))
+}
+static RESIDENTE: OnceLock<bool> = OnceLock::new();
+fn residente() -> bool {
+    *RESIDENTE.get_or_init(|| {
+        let on = std::env::var("WASMORCH_PAR_RESIDENT").map(|v| v != "0").unwrap_or(true);
+        eprintln!("[PAR] tensores residentes: {}", if on { "ligados" } else { "desligados (WASMORCH_PAR_RESIDENT=0)" });
+        on
+    })
+}
+fn e_apelido(v: &[f32]) -> bool {
+    v.len() == 3 && v[0] == RES_MARCA && v[2] == RES_FIM
+}
+fn resolve(v: Vec<f32>) -> Arc<Vec<f32>> {
+    if !e_apelido(&v) {
+        return Arc::new(v);
+    }
+    let id = v[1] as u32;
+    let g = resid().lock().unwrap();
+    Arc::clone(&g.mapa.get(&id).unwrap_or_else(|| panic!("[PAR] tensor residente {} não encontrado (já descartado?)", id)).1)
+}
+fn guarda_residente(request: u32, out: Vec<f32>) -> Vec<f32> {
+    let mut g = resid().lock().unwrap();
+    if !g.recentes.contains(&request) {
+        g.recentes.push_back(request);
+        while g.recentes.len() > 4 {
+            let velho = g.recentes.pop_front().unwrap();
+            g.mapa.retain(|_, (r, _)| *r != velho);
+        }
+    }
+    let id = g.prox;
+    g.prox = if g.prox >= 16_000_000 { 1 } else { g.prox + 1 };
+    g.mapa.insert(id, (request, Arc::new(out)));
+    vec![RES_MARCA, id as f32, RES_FIM]
 }
 
 // ---- lado do grupo: implementação das 4 interfaces importadas ----------------
@@ -644,7 +1091,7 @@ macro_rules! host_bn {
             fn $fnw(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
                     img: bind::planner::$m::plan::Data) -> bind::planner::$m::plan::Data {
                 let bind::planner::$m::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
-                let out = rodar_w($kind, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, None);
+                let out = rodar_w($kind, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, None, request);
                 bind::planner::$m::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
             }
             #[allow(clippy::too_many_arguments)]
@@ -673,7 +1120,7 @@ impl bind::planner::convworld::plan::Host for ParHost {
     fn conv_w(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
               img: bind::planner::convworld::plan::Data) -> bind::planner::convworld::plan::Data {
         let bind::planner::convworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
-        let out = rodar_w(Kind::Conv, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, None);
+        let out = rodar_w(Kind::Conv, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, None, request);
         bind::planner::convworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
     }
     fn conv(&mut self, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
@@ -697,7 +1144,7 @@ impl bind::planner::convbnsiluaddworld::plan::Host for ParHost {
     fn convbnsiluadd_w(&mut self, weight_id: String, c_out: u32, c_in: u32, h_in: u32, w_in: u32, kh: u32, kw: u32, stride: u32, padding: u32, groups: u32,
                        img: bind::planner::convbnsiluaddworld::plan::Data, res: Vec<f32>) -> bind::planner::convbnsiluaddworld::plan::Data {
         let bind::planner::convbnsiluaddworld::plan::Data { input, output: _, reply_to, kernels, current_kernel, request, from_step, model_id } = img;
-        let out = rodar_w(Kind::ConvBnSiluAdd, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, Some(res));
+        let out = rodar_w(Kind::ConvBnSiluAdd, &weight_id, [c_out, c_in, h_in, w_in, kh, kw, stride, padding, groups], input, Some(res), request);
         bind::planner::convbnsiluaddworld::plan::Data { input: Vec::new(), output: out, reply_to, kernels, current_kernel, request, from_step, model_id }
     }
 }
@@ -709,6 +1156,16 @@ pub fn add_to_linker<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     bind::planner::convbnreluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     bind::planner::convbnsiluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     bind::planner::convbnsiluaddworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::gemmworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::addworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::addreluworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::maxpoolworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::sigmoidworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::mulworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::concatworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::reshapeworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::transposeworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
+    bind::planner::resizeworld::plan::add_to_linker::<T, ParHostD>(linker, |_| ParHost)?;
     let _ = pool();
     let n = par_n();
     eprintln!("[PAR] conv de CPU em {} trabalhadores por camada", n);

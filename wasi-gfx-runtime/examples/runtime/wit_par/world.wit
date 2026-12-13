@@ -10,9 +10,29 @@ world host {
     import planner:convbnreluworld/plan;
     import planner:convbnsiluworld/plan;
     import planner:convbnsiluaddworld/plan; // 13/12: tipo 27 (conv+BN+SiLU+soma do resíduo)
+    import planner:gemmworld/plan;          // 13/12: tipo 8 (camada densa)
+    import planner:addworld/plan;           // 13/12: tipo 5 (soma) — tensores residentes v2
+    import planner:addreluworld/plan;       // 13/12: tipo 26 (soma + ReLU)
+    import planner:maxpoolworld/plan;       // 13/12: tipo 4 (maxpool)
+    // 13/12 (residentes v3, YOLO): sigmoid 10, mul 11, concat 14, reshape 15, transpose 16, resize 18
+    import planner:sigmoidworld/plan;
+    import planner:mulworld/plan;
+    import planner:concatworld/plan;
+    import planner:reshapeworld/plan;
+    import planner:transposeworld/plan;
+    import planner:resizeworld/plan;
 }
 world w-conv { export planner:convworld/plan; }
 world w-convbn { export planner:convbnworld/plan; }
 world w-convbnrelu { export planner:convbnreluworld/plan; }
 world w-convbnsilu { export planner:convbnsiluworld/plan; }
 world w-convbnsiluadd { export planner:convbnsiluaddworld/plan; }
+world w-gemm { export planner:gemmworld/plan; }
+world w-add { export planner:addworld/plan; }
+world w-addrelu { export planner:addreluworld/plan; }
+world w-maxpool { export planner:maxpoolworld/plan; }
+world w-sigmoid { export planner:sigmoidworld/plan; }
+world w-mul { export planner:mulworld/plan; }
+world w-concat { export planner:concatworld/plan; }
+world w-transpose { export planner:transposeworld/plan; }
+world w-resize { export planner:resizeworld/plan; }
