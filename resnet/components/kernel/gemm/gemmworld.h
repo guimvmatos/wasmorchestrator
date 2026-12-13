@@ -37,6 +37,8 @@ typedef struct exports_planner_gemmworld_plan_data_t {
 
 // Exported Functions from `planner:gemmworld/plan`
 void exports_planner_gemmworld_plan_gemm(uint32_t in_features, uint32_t out_features, gemmworld_list_f32_t *weights, gemmworld_list_f32_t *bias, exports_planner_gemmworld_plan_data_t *result_container, exports_planner_gemmworld_plan_data_t *ret);
+void exports_planner_gemmworld_plan_load_weights(gemmworld_string_t *weight_id, gemmworld_list_f32_t *weights, gemmworld_list_f32_t *bias);
+void exports_planner_gemmworld_plan_gemm_w(gemmworld_string_t *weight_id, uint32_t in_features, uint32_t out_features, exports_planner_gemmworld_plan_data_t *img, exports_planner_gemmworld_plan_data_t *ret);
 
 // Helper Functions
 

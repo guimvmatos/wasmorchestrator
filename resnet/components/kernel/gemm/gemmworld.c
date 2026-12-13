@@ -39,6 +39,41 @@ void __wasm_export_exports_planner_gemmworld_plan_gemm_post_return(uint8_t * arg
   }
 }
 
+
+__attribute__((__weak__, __export_name__("cabi_post_planner:gemmworld/plan#gemm-w")))
+void __wasm_export_exports_planner_gemmworld_plan_gemm_w_post_return(uint8_t * arg0) {
+  size_t len = *((size_t*) (arg0 + sizeof(void*)));
+  if (len > 0) {
+    uint8_t *ptr = *((uint8_t **) (arg0 + 0));
+    for (size_t i = 0; i < len; i++) {
+      uint8_t *base = ptr + i * 4;
+      (void) base;
+    }
+    free(ptr);
+  }
+  size_t len0 = *((size_t*) (arg0 + (3*sizeof(void*))));
+  if (len0 > 0) {
+    uint8_t *ptr1 = *((uint8_t **) (arg0 + (2*sizeof(void*))));
+    for (size_t i2 = 0; i2 < len0; i2++) {
+      uint8_t *base = ptr1 + i2 * 4;
+      (void) base;
+    }
+    free(ptr1);
+  }
+  if ((*((size_t*) (arg0 + (5*sizeof(void*))))) > 0) {
+    free(*((uint8_t **) (arg0 + (4*sizeof(void*)))));
+  }
+  size_t len3 = *((size_t*) (arg0 + (7*sizeof(void*))));
+  if (len3 > 0) {
+    uint8_t *ptr4 = *((uint8_t **) (arg0 + (6*sizeof(void*))));
+    for (size_t i5 = 0; i5 < len3; i5++) {
+      uint8_t *base = ptr4 + i5 * 1;
+      (void) base;
+    }
+    free(ptr4);
+  }
+}
+
 // Canonical ABI intrinsics
 
 __attribute__((__weak__, __export_name__("cabi_realloc")))
@@ -126,6 +161,45 @@ uint8_t * __wasm_export_exports_planner_gemmworld_plan_gemm(uint8_t * arg) {
   exports_planner_gemmworld_plan_data_t ret;
   exports_planner_gemmworld_plan_gemm((uint32_t) (*((int32_t*) (arg + 0))), (uint32_t) (*((int32_t*) (arg + 4))), &arg0, &arg1, &arg2, &ret);
   free(arg);
+  uint8_t *ptr = (uint8_t *) &RET_AREA;
+  *((size_t*)(ptr + sizeof(void*))) = ((ret).input).len;
+  *((uint8_t **)(ptr + 0)) = (uint8_t *) ((ret).input).ptr;
+  *((size_t*)(ptr + (3*sizeof(void*)))) = ((ret).output).len;
+  *((uint8_t **)(ptr + (2*sizeof(void*)))) = (uint8_t *) ((ret).output).ptr;
+  *((size_t*)(ptr + (5*sizeof(void*)))) = ((ret).reply_to).len;
+  *((uint8_t **)(ptr + (4*sizeof(void*)))) = (uint8_t *) ((ret).reply_to).ptr;
+  *((size_t*)(ptr + (7*sizeof(void*)))) = ((ret).kernels).len;
+  *((uint8_t **)(ptr + (6*sizeof(void*)))) = (uint8_t *) ((ret).kernels).ptr;
+  *((int32_t*)(ptr + (8*sizeof(void*)))) = (int32_t) ((ret).current_kernel);
+  *((int32_t*)(ptr + (4+8*sizeof(void*)))) = (int32_t) ((ret).request);
+  *((int32_t*)(ptr + (8+8*sizeof(void*)))) = (int32_t) ((ret).from_step);
+  *((int32_t*)(ptr + (12+8*sizeof(void*)))) = (int32_t) ((ret).model_id);
+  return ptr;
+}
+
+__attribute__((__export_name__("planner:gemmworld/plan#load-weights")))
+void __wasm_export_exports_planner_gemmworld_plan_load_weights(uint8_t * arg, size_t arg0, uint8_t * arg1, size_t arg2, uint8_t * arg3, size_t arg4) {
+  gemmworld_string_t arg5 = (gemmworld_string_t) { (uint8_t*)(arg), (arg0) };
+  gemmworld_list_f32_t arg6 = (gemmworld_list_f32_t) { (float*)(arg1), (arg2) };
+  gemmworld_list_f32_t arg7 = (gemmworld_list_f32_t) { (float*)(arg3), (arg4) };
+  exports_planner_gemmworld_plan_load_weights(&arg5, &arg6, &arg7);
+}
+
+__attribute__((__export_name__("planner:gemmworld/plan#gemm-w")))
+uint8_t * __wasm_export_exports_planner_gemmworld_plan_gemm_w(uint8_t * arg, size_t arg0, int32_t arg1, int32_t arg2, uint8_t * arg3, size_t arg4, uint8_t * arg5, size_t arg6, uint8_t * arg7, size_t arg8, uint8_t * arg9, size_t arg10, int32_t arg11, int32_t arg12, int32_t arg13, int32_t arg14) {
+  gemmworld_string_t arg15 = (gemmworld_string_t) { (uint8_t*)(arg), (arg0) };
+  exports_planner_gemmworld_plan_data_t arg16 = (exports_planner_gemmworld_plan_data_t) {
+    (gemmworld_list_f32_t) (gemmworld_list_f32_t) { (float*)(arg3), (arg4) },
+    (gemmworld_list_f32_t) (gemmworld_list_f32_t) { (float*)(arg5), (arg6) },
+    (gemmworld_string_t) (gemmworld_string_t) { (uint8_t*)(arg7), (arg8) },
+    (gemmworld_list_u8_t) (gemmworld_list_u8_t) { (uint8_t*)(arg9), (arg10) },
+    (uint32_t) (uint32_t) (arg11),
+    (uint32_t) (uint32_t) (arg12),
+    (uint32_t) (uint32_t) (arg13),
+    (uint32_t) (uint32_t) (arg14),
+  };
+  exports_planner_gemmworld_plan_data_t ret;
+  exports_planner_gemmworld_plan_gemm_w(&arg15, (uint32_t) (arg1), (uint32_t) (arg2), &arg16, &ret);
   uint8_t *ptr = (uint8_t *) &RET_AREA;
   *((size_t*)(ptr + sizeof(void*))) = ((ret).input).len;
   *((uint8_t **)(ptr + 0)) = (uint8_t *) ((ret).input).ptr;
