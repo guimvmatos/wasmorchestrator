@@ -29,7 +29,7 @@ ONNX = os.path.join(AQUI, "..", "test_onnx")
 MODELOS = {
     1: "resnet50-v1-7.onnx", 8: "resnet50-v1-7.onnx", 11: "resnet50-v1-7.onnx",
     2: "vgg16-bn-7.onnx", 9: "vgg16-bn-7.onnx",
-    3: "yolo26n.onnx", 12: "yolo26n.onnx",
+    3: "yolo26n.onnx", 12: "yolo26n.onnx", 14: "yolo26n.onnx",
     4: "resnet18-v1-7.onnx", 6: "resnet18-v1-7.onnx", 10: "resnet18-v1-7.onnx",
     5: "resnet34-v1-7.onnx", 7: "resnet34-v1-7.onnx", 13: "resnet34-v1-7.onnx",
 }

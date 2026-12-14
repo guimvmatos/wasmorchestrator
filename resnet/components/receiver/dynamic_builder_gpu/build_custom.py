@@ -2798,6 +2798,15 @@ fn handle_client(
 
                     // 09/11: outros passos na fila com o MESMO tensor (mesma
                     // origem) e o MESMO destino vão juntos neste envio.
+                    // 14/12: os outros sucessores do mesmo tensor podem estar na fila
+                    // ainda como apelido (tensor residente no runtime). Vira dado
+                    // aqui, antes de comparar, para irem juntos neste envio como
+                    // sem os residentes (senão o nó remoto recebia o apelido).
+                    for it in queue.iter_mut() {{
+                        if it.2 == origin_step && par_is_handle(&it.1) {{
+                            it.1 = par_fetch(std::mem::take(&mut it.1));
+                        }}
+                    }}
                     let mut merged_steps: Vec<u32> = Vec::new();
                     let mut i_q = 0;
                     while i_q < queue.len() {{
